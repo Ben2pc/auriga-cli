@@ -687,5 +687,42 @@ try {
   }
 }
 
+// Repo targeting: `gh pr ready <n> --repo <other>` must snapshot the PR in
+// that repository, not the same-numbered PR in the session's repository.
+{
+  const repo = makeRepo();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pr-ready-guard-argv-"));
+  const binDir = path.join(dir, "bin");
+  fs.mkdirSync(binDir);
+  const argvFile = path.join(dir, "gh-argv.txt");
+  const ghPath = path.join(binDir, "gh");
+  fs.writeFileSync(
+    ghPath,
+    `#!/usr/bin/env node\nrequire("node:fs").appendFileSync(${JSON.stringify(argvFile)}, process.argv.slice(2).join(" ") + "\\n");\nprocess.stdout.write("## Summary\\n- ready");\n`,
+  );
+  fs.chmodSync(ghPath, 0o755);
+  const repoCases = [
+    ["gh pr ready 15 --repo other/repo", "--repo after the ref"],
+    ["gh pr ready -R other/repo 15", "-R before the ref"],
+  ];
+  for (const [command, label] of repoCases) {
+    fs.rmSync(argvFile, { force: true });
+    run(command, repo, "Bash", "snake", {
+      env: { PATH: `${binDir}:${process.env.PATH ?? ""}` },
+    });
+    const argv = fs.existsSync(argvFile) ? fs.readFileSync(argvFile, "utf8") : "";
+    const name = `${label}: gh pr view gets ref 15 and --repo other/repo`;
+    if (/(^|\s)pr view 15 --repo other\/repo(\s|$)/.test(argv)) {
+      passed++;
+      console.log(`  ✓ ${name}`);
+    } else {
+      failed++;
+      console.error(`  ✗ ${name} (gh argv=${JSON.stringify(argv)})`);
+    }
+  }
+  fs.rmSync(repo, { recursive: true, force: true });
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

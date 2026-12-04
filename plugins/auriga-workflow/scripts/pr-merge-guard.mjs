@@ -22,6 +22,12 @@
 // inspect the body. Bare `gh pr view` (no ref) uses the workspace
 // named by the payload / env, not process.cwd() — Cursor starts hooks
 // inside the plugin cache.
+//
+// `--repo` / `-R` is forwarded to `gh pr view`, so a merge aimed at
+// another repository is checked against that repository's pull request
+// rather than the same-numbered one in the session's repository. When
+// the ref or the repository needs shell expansion (`$PR`, `"$REPO"`)
+// the target is unknown and the guard stays out of the way.
 
 import { spawnSync } from "node:child_process";
 import {
@@ -30,7 +36,21 @@ import {
   extractShellCommand,
   isAntigravity,
 } from "./hook-io.mjs";
+import { parseGhPrTarget } from "./gh-pr-args.mjs";
 import { resolveRepoRoot } from "./repo-root.mjs";
+
+// `gh pr merge` flags that take a value; the value is not the PR ref.
+const MERGE_VALUE_FLAGS = new Set([
+  "-b",
+  "--body",
+  "-F",
+  "--body-file",
+  "-t",
+  "--subject",
+  "--match-head-commit",
+  "-A",
+  "--author-email",
+]);
 
 let input = "";
 process.stdin.setEncoding("utf8");
@@ -47,9 +67,15 @@ process.stdin.on("end", () => {
     const stripped = stripQuoted(cmd);
     if (!/\bgh\s+pr\s+merge\b/.test(stripped)) return allowPreToolUse(antigravity);
 
-    const prRef = extractMergeRef(stripped);
+    const target = parseGhPrTarget(cmd, "merge", MERGE_VALUE_FLAGS) ?? {
+      ref: extractMergeRef(stripped),
+      repo: null,
+      unresolved: false,
+    };
+    if (target.unresolved) return allowPreToolUse(antigravity);
+    const prRef = target.ref;
     const repoRoot = resolveRepoRoot(data);
-    const body = fetchBody(prRef, repoRoot);
+    const body = fetchBody(prRef, target.repo, repoRoot);
     if (body === null) return allowPreToolUse(antigravity); // gh failure — non-fatal
 
     const unchecked = findGatedUnchecked(body);
@@ -57,7 +83,7 @@ process.stdin.on("end", () => {
       return blockPreToolUse(
         antigravity,
         "pr-merge-guard",
-        formatBlockMessage(prRef, unchecked),
+        formatBlockMessage(describeTarget(prRef, target.repo), unchecked),
       );
     }
     return allowPreToolUse(antigravity);
@@ -182,9 +208,10 @@ function findGatedUnchecked(body) {
 // ---------------------------------------------------------------------
 // gh helper
 
-function fetchBody(prRef, cwd) {
+function fetchBody(prRef, repo, cwd) {
   const args = ["pr", "view"];
   if (prRef) args.push(prRef);
+  if (repo) args.push("--repo", repo);
   args.push("--json", "body", "-q", ".body");
   try {
     const env = { ...process.env };
@@ -207,8 +234,12 @@ function renderGroup(label, items) {
   return `${label} (${items.length}):\n${list}`;
 }
 
-function formatBlockMessage(prRef, unchecked) {
+function describeTarget(prRef, repo) {
   const ref = prRef ?? "(current branch)";
+  return repo ? `${repo}#${ref}` : ref;
+}
+
+function formatBlockMessage(ref, unchecked) {
   const total = unchecked.acceptance.length + unchecked.testPlan.length;
   const groups = [];
   if (unchecked.acceptance.length > 0) {
