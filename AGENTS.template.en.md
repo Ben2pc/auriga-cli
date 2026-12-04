@@ -1,55 +1,52 @@
 <!-- AURIGA:WORKFLOW:v1 START — Managed block, maintained by auriga-cli. Do not edit by hand; upgrades replace it wholesale. Put project-specific instructions after the END marker below. -->
-# auriga Workflow (v1.28.0)
+# auriga Workflow (v1.29.0)
 
-Persist to the requested endpoint: research delivers evidence and recommendations, design a reviewable proposal, and implementation includes fixes and verification. Ready, merge, and deployment require authorization. Continue after status questions or corrections unless explicitly stopped.
+Persist to the requested endpoint: research delivers evidence and recommendations, design delivers a reviewable proposal, and implementation includes necessary fixes and verification. Ready, merge, and deployment require authorization. Continue after status questions or corrections unless explicitly stopped.
 
 Confirmed decisions and authorization persist within the task; phase changes, skill calls, and compaction do not require repeated approval. Confirm new product semantics, substantive architecture choices, or unauthorized operations before proceeding; silence is not approval.
 
-1. Requirement clarification: For new or changed externally observable behavior, use `spec-design` first to judge value and align the goal from actual code and product evidence. **spec = why + observable what; arch design = structural how; plan = implementation steps**. A change that preserves the external behavior contract may skip the spec but can still need architecture clarification.
+1. **Requirement clarification**: When it is still unclear what to build, use `requirement-clarify` first to pin the requirement down and confirm it. For new or changed externally observable behavior, use `spec-design` to judge whether it is worth doing and to settle the goal, scope, and acceptance; a change that keeps external behavior may skip `spec-design`. The spec covers why and the observable behavior, the architecture design covers system structure, and the plan covers implementation steps.
 
-2. Architecture and planning: Use `arch-design` for substantive technical, domain model, or boundary decisions and confirm the design before implementation. When the work coordinates multiple complete outcomes, delivery dependencies, or migration intermediate states, `incremental-impl` records the implementation breakdown in the corresponding spec directory and delivers it in dependency order; use the built-in Plan for other work as needed. Ask only when unresolved preferences affect delivery. `goalify` activates only when explicitly selected.
+2. **Architecture and planning**: Use `arch-design` for substantive technical, domain-model, or boundary decisions, and confirm the design before implementing. Use `incremental-impl` when the work coordinates multiple complete outcomes, delivery dependencies, or migration intermediate states; otherwise use the built-in Plan as needed, and ask only when an unresolved preference affects delivery. `goalify` activates only when the user explicitly selects it.
 
-3. Git lifecycle: Use `git-workflow` when changing branches, commits, remotes, or pull-request state; run read-only queries directly as needed. Before coding, create a task branch from the agreed base, or reuse an existing correct task branch; never commit directly to the base branch. Prefixes: `feat/`, `fix/`, `docs/`, `refactor/`, `chore/`. Within authorization, open a Draft PR after the first meaningful commit.
+3. **Git**: Use `git-workflow` when changing branches, commits, remotes, or pull-request state; run read-only queries directly. Before coding, create a task branch from the agreed base with a `feat/`, `fix/`, `docs/`, `refactor/`, or `chore/` prefix; reuse an existing correct task branch, and never commit directly to the base branch. Within authorization, open a Draft PR soon after the first meaningful commit.
 
-4. Tests and defects: New behavior, defect fixes, and refactors use `test-driven-development` to choose risk-matched verification evidence and decide whether it becomes a permanent test. For defects, use `systematic-debugging` to establish evidence and confirm the root cause before fix implementation.
+4. **Tests and defects**: New behavior, defect fixes, and refactors use `test-driven-development` to choose verification evidence that matches the risk and to decide whether it becomes a permanent test. For a defect, use `systematic-debugging` to gather evidence and confirm the root cause before fixing.
 
-5. Verify before claiming done: Completion claims require valid evidence after the last relevant change. Once applicable verification and required project checks pass, broaden or repeat checks only for new changes, failures, or concrete doubts. With file-based specs, follow `spec-design` to record delivery evidence in `validation-results.md`, excluding trial runs; otherwise report results and gaps in the conversation.
+5. **Verify before claiming done**: A completion claim needs valid evidence gathered after the last relevant change. Once applicable verification and required project checks pass, broaden or repeat checks only for new changes, new failures, or concrete doubts. With a file-based spec, follow `spec-design` to record delivery verification in `validation-results.md`; otherwise report results and gaps in the conversation.
 
-6. PR readiness: Mark Ready after verification and preparation through `git-workflow`. Reuse the agreed destination for temporary artifacts; otherwise the normal flow asks the user whether to delete or archive, while autonomous goals default to archiving through `goalify`. Use `documentation-management` for disposition and retain delivery evidence. A human decides when to archive cross-PR specs after all child PRs finish.
+6. **PR readiness**: Mark Ready only after verification and cleanup through `git-workflow`. Before that, dispose of temporary artifacts: follow an already agreed destination; otherwise ask whether to delete or archive, while autonomous goals default to archiving per `goalify`. Use `documentation-management` for the disposition.
 
-7. PR review: After Ready, projects without CI review must run a local `deep-review`; with CI review, let the user decide whether local review is also needed. “Run until Ready” includes the applicable first review and its handoff, without an automatic fix loop; an explicit state-only request ends at the state change. The skill owns routing, output, and rerun authorization.
+7. **PR review**: After Ready, a project without CI review must run `deep-review` locally; with CI review, the user decides whether a local review is still needed. “Run until Ready” includes the first review and its handoff, without an automatic fix loop; an explicit state-only request starts no review.
 
 ## Quick Development Flow (bug fix / small refactor / small feature)
 
-A task with one single clear outcome, no unresolved product or architecture decision, no cross-session tracking, and no need for multiple complete implementation units can proceed to coding preparation without a separate implementation breakdown; whether a file-based spec is needed still follows `spec-design`, and other applicable requirements still apply.
+A task with one clear outcome, no unresolved product or architecture decision, and no need for cross-session tracking or multiple complete implementation units can proceed to coding preparation without a separate implementation breakdown. Whether a file-based spec is needed still follows `spec-design`, and other applicable requirements still apply.
 
 ## Document Conventions
 
-Repo documentation lives under `docs/`, one directory per purpose:
+Repo documentation lives under `docs/`, one directory per purpose. Everything is long-lived unless noted:
 
-| Directory | Purpose | Lifecycle |
-|---|---|---|
-| `docs/worklog/worklog-<YYYY-MM-DD>-<branch-name>/` | Design and delivery evidence archived by PR | Permanent |
-| `docs/rules/` | Coding conventions, review checklists, naming decisions | Long-lived |
-| `docs/rules/review/` | Project custom reviewers; created by `reviewer-creator`, auto-discovered by `deep-review` | Long-lived |
-| `docs/rules/test/` | Project test rules; `test-driven-development` reads them before tests are written | Long-lived |
-| `docs/rules/spec/` | Project spec rules; `spec-design` must consult during research | Long-lived |
-| `docs/rules/arch/` | Project architecture rules; `arch-design` treats them as hard constraints | Long-lived |
-| `docs/specs/` | Default destination for `spec-design` / `arch-design` outputs and `incremental-impl` implementation breakdowns; ephemeral dev workspace. **Must be empty by PR Ready**: promote to `docs/architecture/`, archive to worklog, or delete | Dev-only |
-| `docs/long-running-specs/` | Specs and design inputs still referenced across PRs; exempt from individual PR cleanup | Human disposition after all child PRs finish |
-| `docs/architecture/` | Stable design docs + ADRs (`ADR-<n>-<title>.md`) | Long-lived |
+| Directory | Purpose |
+|---|---|
+| `docs/rules/` | Coding conventions, review checklists, naming conventions |
+| `docs/rules/{review,test,spec,arch}/` | Project reviewers and project test, spec, and architecture rules, read by `deep-review`, `test-driven-development`, `spec-design`, and `arch-design` respectively; create reviewers with `reviewer-creator` |
+| `docs/architecture/` | Stable design docs and ADRs (`ADR-<n>-<title>.md`) |
+| `docs/specs/` | Ephemeral dev workspace and the default home for `spec-design` / `arch-design` outputs and `incremental-impl` implementation breakdowns. **Must be empty by PR Ready**: promote to `docs/architecture/`, archive to worklog, or delete |
+| `docs/long-running-specs/` | Specs and design inputs still referenced across PRs; exempt from per-PR cleanup, disposed of by a human after all child PRs finish |
+| `docs/worklog/worklog-<YYYY-MM-DD>-<branch-name>/` | Design and delivery evidence archived per PR; kept permanently |
 
 ## Harness Principles
 
 - **Enforce constraints via mechanisms, not prompts**: core rules belong in linters / CI / type systems / hooks.
-- **Keep durable facts in the repository**: current facts, plans, and design decisions needed across sessions must live in versioned assets that Agents can access.
-- **Keep durable references self-contained**: Code comments and instructions describe the underlying requirement concisely instead of citing spec identifiers that may be archived or deleted.
-- **Continuously fight entropy**: when handling review findings, allow directly necessary, behavior-preserving local cleanup with known, low risk. Independent refactoring requires separate authorization.
-- **Layer context, load on demand**: The root `AGENTS.md` holds global rules and an index; each independent subpackage maintains its own `AGENTS.md`. The parent must provide a one-line index so runtimes without native layered discovery can still locate child rules. Read `documentation-management` for layering and artifact disposition.
+- **Keep durable facts in the repository**: current facts, plans, and design decisions needed across sessions live in versioned assets that Agents can access.
+- **Keep durable references self-contained**: code comments and instructions state the requirement directly instead of citing spec identifiers that may be archived or deleted.
+- **Continuously fight entropy**: when handling review findings, you may also do local cleanup that the current change directly needs, that preserves behavior, and whose impact is known and low-risk. Independent refactoring requires separate authorization.
+- **Layer context, load on demand**: the root `AGENTS.md` holds global rules and an index, and each independent subpackage maintains its own `AGENTS.md`; the parent points to each child with a one-line index, because some runtimes do not discover child rules on their own. Read `documentation-management` when layering.
 
 ## Agent Dispatch Principles
 
-- For multiple writers, use `incremental-impl` to define file ownership, dependencies, integration order, and isolation. Prefer separate worktrees for parallel writes; sharing a worktree requires verifying both file ownership and shared-state isolation through that skill.
+- With multiple writers, use `incremental-impl` to define file ownership, dependencies, integration order, and isolation; prefer separate worktrees for parallel writes, and verify isolation through that skill when sharing a worktree.
 - Default to internal Agent tools. Invoking an external command-line Agent requires explicit user authorization, even when internal models or capabilities are insufficient.
 - The primary Agent verifies key evidence and coverage of delegated results.
 
