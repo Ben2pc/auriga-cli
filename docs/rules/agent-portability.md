@@ -24,7 +24,7 @@ auriga-cli 的技能和插件要服务使用**不同编码 Agent** 的同事。�
 
 下列是真正的 Agent 专属,保留它们是正确的,不算违反约定:
 
-- **成对的分运行时实现** —— `analyzers/claude-code.mjs` 配 `analyzers/codex.mjs`、`.claude-plugin/` 配 `.codex-plugin/` 配 `.cursor-plugin/` manifest；这些宿主清单是独立运行时入口，不属于 Agent Plugins 1.0.0 可移植核心。
+- **成对的分运行时实现** —— `.claude-plugin/` 配 `.codex-plugin/` 配 `.cursor-plugin/` manifest；这些宿主清单是独立运行时入口，不属于 Agent Plugins 1.0.0 可移植核心。
 - **`${CLAUDE_PLUGIN_ROOT}`** —— Codex 故意镜像了这个替换,两端通用,无需改写。
 - **设计上就锁定单一 Agent 的技能/插件** —— 例如 `auriga-notify` 按设计仅 Claude Code。这种情况要在描述里**明确写出该范围**,不要假装可移植。
 
