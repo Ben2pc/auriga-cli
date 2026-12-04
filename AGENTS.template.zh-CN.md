@@ -5,19 +5,19 @@
 
 已确认决定和授权在任务内持续有效，阶段切换、技能调用或上下文压缩不要求重复批准。新增产品语义、实质架构取舍或未授权操作须先确认；沉默不算批准。
 
-1. **需求澄清**：要做什么还说不清时，先用 `requirement-clarify` 把需求说清并确认。新增或改变外部可见行为时，用 `spec-design` 判断值不值得做，并定下目标、范围和验收；外部行为不变时可以跳过。规格写为什么做和用户可观察的行为，架构设计写系统结构，计划写实施步骤。
+1. **需求澄清**：要做什么还说不清时，先用 `requirement-clarify` 把需求说清并确认。新增或改变外部可见行为时，用 `spec-design` 判断值不值得做，并定下目标、范围和验收；外部行为不变时可以跳过 `spec-design`。规格写为什么做和用户可观察的行为，架构设计写系统结构，计划写实施步骤。
 
 2. **架构与计划**：实质性的技术方案、领域模型或边界调整用 `arch-design`，设计确认后再实现。要协调多个完整结果、交付依赖或迁移中间状态时用 `incremental-impl`；其余工作按需用内置 Plan，只在未决偏好影响交付时询问。`goalify` 只在用户明确选择时启用。
 
-3. **Git**：改变分支、提交、远端或拉取请求状态时用 `git-workflow`，只读查询直接执行。写码前从约定基准建立任务分支，前缀 `feat/`、`fix/`、`docs/`、`refactor/`、`chore/`，禁止直接提交基准分支。授权范围内，首个有意义的提交后尽早创建 Draft PR。
+3. **Git**：改变分支、提交、远端或拉取请求状态时用 `git-workflow`，只读查询直接执行。写码前从约定基准建立任务分支，前缀 `feat/`、`fix/`、`docs/`、`refactor/`、`chore/`；已有正确的任务分支就沿用，禁止直接提交基准分支。授权范围内，首个有意义的提交后尽早创建 Draft PR。
 
 4. **测试与缺陷**：新增行为、缺陷修复和重构按 `test-driven-development` 选择与风险相称的验证证据，并判断是否沉淀为永久测试。缺陷在修复前先用 `systematic-debugging` 取证并确认根因。
 
 5. **验证后再说完成**：完成声明要有最后一次相关修改之后的有效证据。适用的验证和项目必需检查通过后，只因新变化、新失败或具体疑点才扩大或重复检查。有文件化规格时按 `spec-design` 把交付验证记到 `validation-results.md`，没有时在对话里汇报结果与缺口。
 
-6. **PR 就绪**：按 `git-workflow` 完成验证与整理后才标 Ready。`docs/specs/` 里的临时产物在此之前处置：去向已明确的照做，否则提问是删除还是归档，自主目标按 `goalify` 默认归档；处置用 `documentation-management`。
+6. **PR 就绪**：按 `git-workflow` 完成验证与整理后才标 Ready。临时产物在此之前处置：去向已明确的照做，否则提问是删除还是归档，自主目标按 `goalify` 默认归档；处置用 `documentation-management`。
 
-7. **PR 评审**：Ready 后，没有持续集成评审（CI Review）的项目必须在本地运行 `deep-review`；有的话由用户决定是否还要本地评审。“跑到待评审”包含首次评审和结果交接，不自动循环修复；只要求改状态时不启动评审。
+7. **PR 评审**：Ready 后，没有持续集成评审（CI Review）的项目必须在本地运行 `deep-review`；有的话由用户决定是否还要本地评审。“跑到待评审”包含首次评审和结果交接，不自动循环修复；用户明确只要求改状态时不启动评审。
 
 ## 快速开发流程（缺陷修复 / 小重构 / 小功能）
 
@@ -32,7 +32,7 @@
 | `docs/rules/` | 编码规范、评审清单、命名约定 |
 | `docs/rules/{review,test,spec,arch}/` | 项目审查者和项目的测试、规格、架构规则，分别由 `deep-review`、`test-driven-development`、`spec-design`、`arch-design` 读取；审查者用 `reviewer-creator` 创建 |
 | `docs/architecture/` | 稳定设计文档和 ADR（`ADR-<序号>-<标题>.md`） |
-| `docs/specs/` | 开发期的临时工作区，放 `spec-design`、`arch-design` 的输出和 `incremental-impl` 的实施拆分。**PR Ready 前必须清空**：晋升到 `docs/architecture/`、归档到 worklog 或删除 |
+| `docs/specs/` | 开发期的临时工作区，默认放 `spec-design`、`arch-design` 的输出和 `incremental-impl` 的实施拆分。**PR Ready 前必须清空**：晋升到 `docs/architecture/`、归档到 worklog 或删除 |
 | `docs/long-running-specs/` | 跨 PR 仍被引用的规范与设计输入；不参与单个 PR 的清理，全部子 PR 结束后由人工处置 |
 | `docs/worklog/worklog-<YYYY-MM-DD>-<branch-name>/` | 按 PR 归档的设计与交付证据，永久保留 |
 
