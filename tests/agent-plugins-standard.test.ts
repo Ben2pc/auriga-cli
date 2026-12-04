@@ -41,6 +41,7 @@ const plugins = [
       "goalify",
       "incremental-impl",
       "mistake-proofing",
+      "requirement-clarify",
       "reviewer-creator",
       "session-compound",
       "spec-design",
