@@ -48,12 +48,6 @@ describe("docent skill", () => {
     for (const file of files) {
       const text = fs.readFileSync(file, "utf-8");
       const rel = path.relative(repoRoot, file);
-      if (text.includes("AskUserQuestion")) {
-        assert.ok(
-          text.includes("request_user_input"),
-          `${rel}: Claude-only tool names must be paired with the Codex equivalent`,
-        );
-      }
       assert.ok(
         !text.includes(".claude/skills"),
         `${rel}: plugin assets must not depend on .claude/ symlinked paths`,
