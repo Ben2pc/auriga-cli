@@ -67,7 +67,7 @@ plugins/
                                                  先出方案再由用户选择落地)
                     skills/verifier-creator/     (创建和维护项目级验证技能
                                                  + references/)
-                    skills/ambition/SKILL.md     (定目标时给出几档供选择)
+                    skills/ambition/SKILL.md     (定目标时给出几档更有挑战的目标供选择)
                     skills/requirement-clarify/SKILL.md
                                                 (需求还说不清时帮用户看清问题)
                     skills/git-workflow/SKILL.md (git 生命周期 skill)
