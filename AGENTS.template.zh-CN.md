@@ -15,7 +15,7 @@
 
 5. 验证后再说完成：完成声明须有最后相关修改后的有效证据。适用验证与项目必需检查通过后，仅因新变化、新失败或具体疑点扩大或重复检查。有文件化规格时按 `spec-design` 记录交付验证到 `validation-results.md`，不记开发试跑；否则在对话中汇报结果与缺口。
 
-6. PR 就绪：按 `git-workflow` 完成验证与整理后才标 Ready。临时产物沿用已明确去向；否则普通流程用 `AskUserQuestion` / `request_user_input` 问删除还是归档，自主目标按 `goalify` 默认归档。处置用 `documentation-management`，保留交付证据；跨 PR 长期规范在全部子 PR 结束后由人工决定归档。
+6. PR 就绪：按 `git-workflow` 完成验证与整理后才标 Ready。临时产物沿用已明确去向；否则普通流程提问删除还是归档，自主目标按 `goalify` 默认归档。处置用 `documentation-management`，保留交付证据；跨 PR 长期规范在全部子 PR 结束后由人工决定归档。
 
 7. PR 评审：Ready 后，没有持续集成评审（CI Review）的项目必须在本地运行 `deep-review`；已有持续集成评审时，由用户决定是否还需要本地评审。“跑到待评审”包含适用的首次评审及结果交接，不自动循环修复；明确只改状态时以该范围为准。具体路由、输出和重跑授权由该技能负责。
 
