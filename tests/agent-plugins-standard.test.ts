@@ -23,7 +23,7 @@ type JsonObject = Record<string, unknown>;
 const plugins = [
   {
     name: "auriga-workflow",
-    version: "4.3.3",
+    version: "4.4.0",
     hasHooks: true,
     nativeManifests: [
       ".claude-plugin/plugin.json",
@@ -31,6 +31,7 @@ const plugins = [
       ".cursor-plugin/plugin.json",
     ],
     skills: [
+      "ambition",
       "arch-design",
       "code-simplify",
       "deep-review",
@@ -39,11 +40,13 @@ const plugins = [
       "git-workflow",
       "goalify",
       "incremental-impl",
+      "mistake-proofing",
       "reviewer-creator",
       "session-compound",
       "spec-design",
       "systematic-debugging",
       "test-driven-development",
+      "verifier-creator",
     ],
   },
   {

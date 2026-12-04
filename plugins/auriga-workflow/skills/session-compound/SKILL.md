@@ -82,5 +82,5 @@ WORK_DIR="$(node <skill-dir>/scripts/insights-pipeline.mjs workspace)"
 - 打开所选报告，并返回私有工作目录中的绝对路径；没有浏览器工具时使用系统默认打开命令。
 - 报告生成即为合法完成；零建议、零候选不是错误。
 - 复盘请求本身不授权安装技能或修改 `AGENTS.md`、项目规则、技能等长期资产。
-- 洞察与值得尝试默认只留在报告里。只有用户明确选择长期候选并指定目标资产后，才交给相应能力；已有这项明确授权时直接转交，不重复确认同一候选：工程文档与 Agent 上下文交给 `documentation-management`，技能交给 `skill-creator`，新审查者交给 `reviewer-creator`。
+- 洞察与值得尝试默认只留在报告里。只有用户明确选择长期候选并指定目标资产后，才交给相应能力；已有这项明确授权时直接转交，不重复确认同一候选：工程文档与 Agent 上下文交给 `documentation-management`，技能交给 `skill-creator`，新审查者交给 `reviewer-creator`，工程机制交给 `mistake-proofing`（落点由它的方案给出，不要求事先指定）。
 - 候选应用属于新的实现动作，继续遵循当前仓库的需求、分支、验证和评审规则。
