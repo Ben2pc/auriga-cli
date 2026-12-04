@@ -116,6 +116,19 @@ describe("plugin-bundled skill file references", () => {
   });
 });
 
+// docs/rules/agent-portability.md rule 2: skills say 提问 and never name a
+// host's question tool, so one host's tool name cannot leak into a skill that
+// another host loads.
+describe("plugin-bundled skills name no host-specific question tool", () => {
+  test("no skill markdown names a question tool", () => {
+    const offenders = discoverPluginSkillMds()
+      .flatMap((skillMd) => listMarkdown(path.dirname(skillMd)))
+      .filter((doc) => /AskUserQuestion|request_user_input/.test(fs.readFileSync(doc, "utf-8")))
+      .map((doc) => path.relative(REPO_ROOT, doc));
+    assert.deepEqual(offenders, [], "write 提问 instead of a host tool name");
+  });
+});
+
 describe("plugin hooks.json contracts", () => {
   const hooksJsonFiles = discoverPluginHooksJson();
 

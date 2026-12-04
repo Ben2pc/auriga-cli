@@ -13,11 +13,11 @@ travel together so they share one distribution model and one install step.
 | `incremental-impl` | Decomposes approved requirement changes into complete, verifiable implementation units, then coordinates incremental execution and integration. |
 | `test-driven-development` | Minimal behavior-first TDD — requires risk-matched evidence and adds permanent tests only when stable contracts and reliable seams justify their maintenance cost. |
 | `ambition` | Goal sizing — checks whether a goal was sized by human-speed habits, lays out goal tiers with the verification each tier requires, and lets the user choose before handing off. Adapted from Addy Osmani's "Your Ambition is your Agent's Bottleneck". |
-| `requirement-clarify` | Helps the user see the problem when the request is still vague — candidate readings, key terms, what was left unsaid — and restates it as a requirement both sides confirm. Writes no spec. |
+| `requirement-clarify` | Helps the user see the problem when the request is still vague — candidate readings, key terms, what was left unsaid — traces the request to its root problem with Socratic and first-principles questioning, and restates it as a requirement both sides confirm. Writes no spec. |
 | `spec-design` | Turns an already-clear requirement into an implementable spec — a confirmed conversational requirement can be authoritative for simple work; traceable, handed-off, public-contract, or cross-PR work is persisted under `docs/specs/<topic>/` or an explicitly approved `docs/long-running-specs/<topic>/`. |
 | `arch-design` | Technical design clarification — domain models, module boundaries, dependency direction, human-reviewed design records, and migration constraints. |
 | `code-simplify` | Authorized code-level simplification — protects behavior, targets concrete maintenance cost, prunes low-value tests, and supports user-approved code-smell scans. |
-| `session-compound` | Generates either a single-session retrospective or incremental 30-day usage insights as a self-contained HTML report. |
+| `session-compound` | Finds behaviors worth keeping from the current session or recent sessions, proposes concrete changes to rules, skills, or mechanisms, and applies only what the user approves. |
 | `goalify` | Adds bounded autonomous execution to an explicitly selected goal, defaulting Ready-time temporary artifacts to archival so unattended runs can continue. |
 | `deep-review` | Local multi-dimensional PR review — required when no CI review exists and optional by user choice when CI review already covers the PR. |
 | `mistake-proofing` | Turns recurring mistakes into mechanisms — picks the highest level that works (structure, types and static checks, tests, then reviewers and instructions), fits the repo's existing architecture and quality gates, and lands only what the user selects from the proposed plan. |
@@ -25,7 +25,7 @@ travel together so they share one distribution model and one install step.
 | `reviewer-creator` | Scaffolds a project reviewer at `docs/rules/review/<name>.md`; `deep-review` hosts supplements in a built-in dimension or dispatches explicit standalone dimensions. |
 | `git-workflow` | The Git lifecycle skill — worktree safety, semantic commits, Chinese PR body headings, review feedback, and merge readiness. |
 | `documentation-management` | Manages human and Agent documentation as distinct context assets, governs document lifecycle, and promotes durable decisions into `docs/architecture/`. |
-| `docent` | Explicit-invocation code docent — a single dedicated subagent explains existing code, modules, or components in conversation with file:line evidence and useful visuals; complex cases can use a self-contained offline report. |
+| `docent` | Explicit-invocation code docent — a single dedicated subagent explains existing code, modules, or components with file:line evidence and useful visuals, in whatever form the agent judges clearest. |
 
 ## Hooks
 
