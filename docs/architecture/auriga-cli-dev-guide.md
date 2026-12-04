@@ -82,6 +82,9 @@ plugins/
                     scripts/repo-root.mjs       (从载荷 / 环境变量定位用户
                                                  仓库；Cursor / Antigravity
                                                  钩子进程目录是插件缓存)
+                    scripts/gh-pr-args.mjs      (从 gh pr 命令里取出位置参数
+                                                 和 --repo / -R，供两个
+                                                 PreToolUse 钩子定位目标 PR)
                     scripts/commit-reminder.mjs (PostToolUse: 由 hooks.json
                                                  的写文件匹配器触发，脚本
                                                  只看工作区相对 HEAD 的差异)
