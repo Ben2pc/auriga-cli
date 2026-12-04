@@ -8,7 +8,7 @@ auriga-cli 的技能和插件要服务使用**不同编码 Agent** 的同事。�
 
 1. **"Claude" 不是 "the agent" 的同义词。** 泛指 Agent 时写 "the Agent" / "the agent";"Claude" / "Claude Code" 只留给*确实只对该运行时成立*的陈述。
 
-2. **Claude 独有的工具名要成对写出 Codex 对应物。** 只有 Claude Code 暴露的工具名,必须并列 Codex 的等价工具 —— 例如 `AskUserQuestion` / `request_user_input`。只写 Claude 那个名字,Codex Agent 就无工具可调。
+2. **能写行为就不写工具名;非点名不可的 Claude 独有工具名要成对写出 Codex 对应物。** 向用户提问直接写“提问”,由各宿主选用自己的提问工具。只有 Claude Code 暴露、又必须点名的工具,并列写出 Codex 的等价工具;只写 Claude 那个名字,Codex Agent 就无工具可调。
 
 3. **写行为概念,不写 Claude 专属的参数语法。** 表达可移植的*概念*,运行时专属语法只作举例。例如写"each parallel writer in its own git worktree"(git 原生、可移植),而不是把 `Agent` 工具的 `isolation: "worktree"` 参数当成指令本身。
 
