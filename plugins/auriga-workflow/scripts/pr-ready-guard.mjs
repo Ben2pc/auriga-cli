@@ -36,6 +36,7 @@ import {
   injectPreToolUse,
   isAntigravity,
 } from "./hook-io.mjs";
+import { parseGhPrTarget } from "./gh-pr-args.mjs";
 import { resolveRepoRoot } from "./repo-root.mjs";
 
 let input = "";
@@ -88,8 +89,15 @@ function handlePrReady(cmd, repoHint, antigravity) {
   // Agent is marking the current branch's PR ready — if an explicit
   // PR ref was passed (`gh pr ready 15` / `gh pr ready <url>`), the
   // current branch may be unrelated and its push state is irrelevant.
-  const prRef = extractPRRef(cmd);
-  if (prRef === null) {
+  const target = parseGhPrTarget(cmd, "ready") ?? {
+    ref: extractPRRef(cmd),
+    repo: null,
+    unresolved: false,
+  };
+  const prRef = target.ref;
+  const targetsCurrentBranch =
+    prRef === null && target.repo === null && !target.unresolved;
+  if (targetsCurrentBranch) {
     const unpushed = countUnpushed(repoRoot);
     if (unpushed > 0) {
       return blockPreToolUse(
@@ -100,13 +108,21 @@ function handlePrReady(cmd, repoHint, antigravity) {
     }
   }
 
-  // Filter path: body snapshot. gh failures are non-fatal.
-  const body = fetchBody(prRef, repoRoot);
+  // Filter path: body snapshot. gh failures are non-fatal. `--repo` /
+  // `-R` is forwarded so the snapshot is of the pull request the command
+  // targets, not the same-numbered one in the session's repository; a
+  // target that needs shell expansion is unknown, so nothing is looked up.
+  if (target.unresolved) return allowPreToolUse(antigravity);
+  const body = fetchBody(prRef, target.repo, repoRoot);
   if (body === null) {
     // Nothing useful to say without a body; stay out of the way.
     return allowPreToolUse(antigravity);
   }
-  return injectPreToolUse(antigravity, summarize(prRef ?? "(current branch)", body));
+  const label = prRef ?? "(current branch)";
+  return injectPreToolUse(
+    antigravity,
+    summarize(target.repo ? `${target.repo}#${label}` : label, body),
+  );
 }
 
 function handlePrCreateGoingReady(repoHint, antigravity) {
@@ -408,9 +424,10 @@ function countUnpushed(cwd) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function fetchBody(prRef, cwd) {
+function fetchBody(prRef, repo, cwd) {
   const args = ["pr", "view"];
   if (prRef) args.push(prRef);
+  if (repo) args.push("--repo", repo);
   args.push("--json", "body", "-q", ".body");
   try {
     const r = spawnSync("gh", args, {

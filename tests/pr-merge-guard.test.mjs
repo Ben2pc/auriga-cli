@@ -598,6 +598,52 @@ for (const c of cases) {
   );
 }
 
+// Repo targeting: `--repo` / `-R` must reach `gh pr view`. Without it the
+// guard inspects the same-numbered PR in the session's own repository and
+// either blocks on someone else's checklist or passes without checking
+// the PR that is actually being merged.
+{
+  const repoCases = [
+    ["gh pr merge 130 --repo other/repo --squash", "--repo after the ref"],
+    ["gh pr merge 130 -R other/repo --squash", "-R after the ref"],
+    ["gh pr merge --repo=other/repo 130 --squash", "--repo=<value> before the ref"],
+    ["gh pr merge -R other/repo 130", "-R before the ref"],
+    ['gh pr merge 130 --repo "other/repo" --squash', "quoted --repo value"],
+  ];
+  for (const [command, label] of repoCases) {
+    const r = run(command, ONE_UNCHECKED);
+    check(
+      `${label}: gh pr view gets ref 130 and --repo other/repo`,
+      /(^|\s)pr view 130 --repo other\/repo(\s|$)/.test(r.ghArgv)
+        ? []
+        : [`gh pr view argv did not target other/repo: ${JSON.stringify(r.ghArgv)}`],
+    );
+  }
+
+  const afterValueFlag = run(
+    "gh pr merge --squash --match-head-commit abc123 130",
+    ONE_UNCHECKED,
+  );
+  check(
+    "ref after a value-taking flag is forwarded, the flag's value is not",
+    /(^|\s)pr view 130(\s|$)/.test(afterValueFlag.ghArgv)
+      ? []
+      : [`gh pr view argv did not carry ref 130: ${JSON.stringify(afterValueFlag.ghArgv)}`],
+  );
+
+  // A repo the hook cannot resolve (shell variable) must not fall back to
+  // the session's repository: no lookup, no block.
+  const unresolved = run('gh pr merge 130 --repo "$REPO" --squash', ONE_UNCHECKED);
+  const unresolvedErrs = [];
+  if (unresolved.ghArgv !== "") {
+    unresolvedErrs.push(`expected no gh lookup, got ${JSON.stringify(unresolved.ghArgv)}`);
+  }
+  if (unresolved.status !== 0) {
+    unresolvedErrs.push(`expected exit 0, got ${unresolved.status}`);
+  }
+  check("unresolvable --repo value skips the lookup instead of checking another repository", unresolvedErrs);
+}
+
 {
   const repo = makeGitRepo();
   const cache = makePluginCache();
