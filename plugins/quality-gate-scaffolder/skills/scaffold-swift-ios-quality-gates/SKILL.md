@@ -23,24 +23,26 @@ description: 为 Swift iOS 仓库搭建质量门禁，按检查工具、检查�
 
 ## 流程
 
-1. 检查目标仓库里的 `AGENTS.md`、包管理脚本、Xcode project 或 workspace、Swift Package Manager 文件、GitHub 工作流、hook、ruleset 文档，以及已有 lint 或测试配置。
+1. 检查目标仓库里的 `AGENTS.md`、包管理脚本、Xcode project 或 workspace、Swift Package Manager 文件、GitHub 工作流、hook、Agent 钩子配置，以及已有 lint 或测试配置；远端规则集用 `gh api` 读回，不以文档为准。
 2. 按下面三层结构形成方案。
 3. 如果需要扩展规则或确认最新规则名，先查 `references/concrete-rules.md` 的官方文档入口，不要只凭记忆补规则。
 4. 用 `../references/gate-levels-and-template.md` 的分级表给出推荐档位和取舍，不要替用户决定档位。
 5. 停在 confirmation-before-write 闸门。展示计划创建或修改的精确文件和远端设置，然后请求用户明确批准。
 6. 批准后，落地最窄但有用的脚手架，运行新的本地入口，并报告仍需手工处理的 GitHub 设置。
 
+目标仓库已有门禁、只是新增或收紧单条规则时，交给 auriga-workflow 的 `rule-mechanization`（已安装时）；本技能负责从零搭门禁，以及给出 Swift iOS 侧的机制落点（`references/concrete-rules.md`）。
+
 ## 第一层：检查工具
 
-识别可执行的 Swift iOS 检查：构建、测试、格式化、SwiftLint、SwiftLint analyze、package 依赖解析、自定义 affected-check 脚本，以及设计 token 或本地化校验器。
+识别可执行的 Swift iOS 检查：编译器设置、构建、测试、`swift format`、SwiftLint、SwiftLint analyze、工具链和外部工具版本检查、受影响派发器，以及包边界、依赖解析、本地化、设计令牌、构建身份等自写检查器或契约测试。
 
 ## 第二层：检查规则
 
-把每个工具映射到它执行的规则：代码风格、静态分析、模块边界、本地化完整性、设计 token 使用、依赖卫生或生成文件漂移。
+把每个工具映射到它执行的规则：代码风格、静态分析、写成 SwiftLint 自定义规则的架构约定、模块与第三方导入边界、本地化完整性、设计令牌生成漂移、依赖版本与锁文件、Xcode 工程的构建身份。
 
 ## 第三层：调用时机
 
-决定检查在哪里运行：本地 hook 提供快速反馈，拉取请求工作流作为权威，required status check 阻塞合并，定时工作流承载昂贵回归，GitHub ruleset 约束审查要求。
+决定检查在哪里运行：Agent 会话钩子保证仓库钩子生效，本地 hook 提供快速反馈（含增量 analyze），拉取请求工作流作为权威，必需检查阻塞合并，合入后与定时工作流承载全包测试、全量 analyze 和昂贵回归，GitHub ruleset 约束审查要求。
 
 ## 输出形态
 

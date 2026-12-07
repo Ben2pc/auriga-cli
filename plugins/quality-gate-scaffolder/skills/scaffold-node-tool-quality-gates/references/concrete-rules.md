@@ -1,10 +1,10 @@
 # Node 工具具体规则参考
 
-本文件只放 Node 工具、命令行、本地守护进程和 MCP 服务仓库的具体规则。使用技能时，先用 `platform-quality-gates.md` 判断工具和触发时机；需要写入 `package.json`、门禁脚本、测试或 GitHub workflow 时，再加载本文件。
+本文件只放 Node 工具、命令行、本地守护进程、MCP 服务和随仓库发布 Agent 插件的 Node 仓库的具体规则。使用技能时，先用 `platform-quality-gates.md` 判断工具和触发时机；需要写入 `package.json`、测试或 GitHub 工作流时，再加载本文件。跨技术栈的落地清单（反例、放行测试、存量基线、检查器自测）见 `../../references/landing-safety.md`，这里不重复。
 
 ## 官方文档入口
 
-需要更多规则、确认最新命令参数、确认配置字段或升级版本时，先查官方文档，不要只凭模型记忆补规则。
+需要更多规则、确认最新命令参数、配置字段或版本下限时，先查官方文档，不要只凭模型记忆补规则。
 
 - Node.js 文档入口：https://nodejs.org/api/
 - Node.js 命令行参数：https://nodejs.org/api/cli.html
@@ -16,381 +16,184 @@
 - npm run 文档：https://docs.npmjs.com/cli/v11/commands/npm-run/
 - npm ci 文档：https://docs.npmjs.com/cli/v11/commands/npm-ci/
 - npm pack 文档：https://docs.npmjs.com/cli/v11/commands/npm-pack/
-- ESLint 规则文档：https://eslint.org/docs/latest/rules/
-- ESLint 规则配置文档：https://eslint.org/docs/latest/use/configure/rules
-- GitHub Actions workflow 语法：https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions
-- GitHub Actions checkout：https://github.com/actions/checkout
-- GitHub Actions setup-node：https://github.com/actions/setup-node
-- GitHub 发布 Node.js 包：https://docs.github.com/actions/publishing-packages/publishing-nodejs-packages
-- GitHub ruleset 可用规则：https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
 - npm trusted publishers：https://docs.npmjs.com/trusted-publishers/
 - npm provenance 文档：https://docs.npmjs.com/generating-provenance-statements/
+- ESLint 规则文档：https://eslint.org/docs/latest/rules/
+- ESLint 规则配置文档：https://eslint.org/docs/latest/use/configure/rules
+- typescript-eslint 规则文档：https://typescript-eslint.io/rules/
+- TypeScript `tsconfig` 文档：https://www.typescriptlang.org/tsconfig
+- GitHub Actions workflow 语法：https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+- GitHub Actions checkout：https://github.com/actions/checkout
+- GitHub Actions setup-node：https://github.com/actions/setup-node
+- GitHub 发布 Node.js 包：https://docs.github.com/en/actions/tutorials/publish-packages/publish-nodejs-packages
+- GitHub CLI `gh release create`：https://cli.github.com/manual/gh_release_create
+- GitHub ruleset 可用规则：https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
 
 ## package scripts 规则
 
-纯 JavaScript Node 工具的最低脚本建议：
+纯 JavaScript Node 工具的最低脚本形态：
 
 ```json
 {
   "scripts": {
-    "build": "find src -name '*.js' -print0 | xargs -0 -n1 node --check",
+    "build": "find src <shipped-scripts-dir> \\( -name '*.js' -o -name '*.mjs' \\) -print0 | xargs -0 -n1 node --check",
+    "lint": "eslint .",
     "test": "node --test",
-    "typecheck": "npm run build",
-    "lint": "eslint src tests eslint.config.js",
-    "pack:check": "npm pack --dry-run --json",
-    "quality": "npm run build && npm run lint && npm test && npm run pack:check"
+    "quality": "npm run build && npm run lint && npm test"
   }
 }
 ```
 
 规则：
 
-- `build` 可以用 `node --check` 表达语法门禁，但必须覆盖运行时源码目录。
-- `test` 优先用一个测试框架；小型 Node 工具默认用 `node --test`。
-- 纯 JavaScript 仓库不要把 `typecheck` 包装成不存在的类型安全；可以显式复用 `build`，也可以不提供 `typecheck`。
-- 生产级 Node 工具建议提供 `lint`，至少覆盖源码、测试和 lint 配置本身。
-- 发布型工具建议提供 `pack:check`，或者在 CI 直接执行 `npm pack --dry-run --json`。
-- 生产级单包工具建议提供 `quality`，把本地开发、git hook 和 PR CI 统一到同一个入口；没有 `quality` 时，workflow 才展开执行每个底层命令。
-- 如果仓库已有 TypeScript，`typecheck` 应改为 `tsc --noEmit`，`build` 应表达真实构建或语法输出检查。
-- `npm ci` 依赖已提交的锁文件。目标仓库没有 `package-lock.json` 时，先让用户决定是否生成锁文件；临时样本或零依赖草稿可以先用 `npm install --ignore-scripts` 或跳过安装步骤，但不能把这种形态推荐为长期 required check。
+- `build` 和 `lint` 覆盖所有会交付到用户机器上的脚本目录（`src`、随插件发布的脚本、钩子），不要只写 `src`。只有 TypeScript 编译、没有 ESLint 的仓库，`tsconfig` 之外的 `.mjs` 脚本要单独接进 `node --check`，否则只剩子进程测试兜底。
+- `test` 用 `node --test` 的默认发现规则或通配符，不手工维护测试文件清单。入口之外单独挂的测试脚本（例如 `test:<something>`）不会被持续集成跑到；不用 `node:test` 的测试脚本也要串进 `quality`。仓库已有手写清单时，加一条契约：列出 `tests/` 下所有测试文件，断言每个都能从 `quality` 到达。
+- 纯 JavaScript 仓库不提供 `typecheck` 别名；用一个叫 `typecheck` 的脚本跑语法检查，会让人以为有类型检查。
+- 生产级单包工具提供 `quality`，本地、持续集成和发布都只调它；没有 `quality` 时，工作流才展开执行底层命令。
+- `npm ci` 依赖已提交的锁文件。目标仓库没有 `package-lock.json` 时，先让用户决定是否生成；零依赖草稿可以暂时跳过安装步骤，但不能把这种形态推荐为长期必需检查。
 
 ## 命令行入口规则
 
-发布型命令行工具至少检查这些点：
+发布型命令行至少保护这些点：
 
-- `package.json` 的 `bin` 指向存在的文件。
-- `bin` 入口文件第一行保留 `#!/usr/bin/env node`。
-- `node src/cli.js --help` 或等价命令可以无凭证成功输出。
-- 至少一个无外部网络的子命令有端到端测试，例如 `setup-url`、`version`、`config doctor` 的本地模式。
-- 未知命令、缺少必填参数、非法数字参数都有失败测试。
-- 长运行命令必须能用依赖注入或测试替身避免真实长连接。
-
-配置漂移测试示例检查项：
-
-```js
-import { describe, it } from 'node:test'
-import assert from 'node:assert/strict'
-import fs from 'node:fs'
-
-const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))
-
-describe('quality gate package contract', () => {
-  it('keeps required scripts strict', () => {
-    assert.match(pkg.scripts.build, /node --check/)
-    assert.equal(pkg.scripts.test, 'node --test')
-    assert.equal(pkg.scripts.lint, 'eslint src tests eslint.config.js')
-    assert.equal(pkg.scripts['pack:check'], 'npm pack --dry-run --json')
-    assert.equal(
-      pkg.scripts.quality,
-      'npm run build && npm run lint && npm test && npm run pack:check',
-    )
-  })
-
-  it('keeps bin entry publishable', () => {
-    assert.equal(pkg.bin['curiosea-lark-connect'], 'src/cli.js')
-    assert.ok(fs.readFileSync('src/cli.js', 'utf8').startsWith('#!/usr/bin/env node'))
-  })
-
-  it('keeps package metadata aligned with the support policy', () => {
-    assert.deepEqual(pkg.files, ['src', 'README.md'])
-    assert.equal(pkg.engines.node, '>=22')
-    assert.equal(pkg.license, 'MIT')
-    assert.equal(pkg.repository.type, 'git')
-    assert.match(pkg.repository.url, /your-package\.git$/)
-  })
-})
-```
+| 拦什么 | 测法 |
+| --- | --- |
+| `bin` 指向不存在的文件、丢了 shebang | 读 `package.json` 的 `bin`，断言每个入口文件存在且第一行是 `#!/usr/bin/env node` |
+| 经 npm 安装后命令行什么都不做 | 在 `mkdtemp` 目录建一个指向 `<bin-entry>` 的符号链接，通过它执行 `--version` 或 `--help`，断言退出码为 0 且有输出。入口里“当前模块是否被直接执行”的判断在符号链接路径下容易失效，直接 `node <bin-entry>` 测不出来 |
+| 版本号出现两个来源 | `--version` 输出、MCP 握手里的服务版本都从 `package.json` 读取，测试断言两者相等 |
+| 离线路径坏掉 | 至少一个不需要网络和凭证的命令有端到端测试，例如 `--version`、`--help` 或一个只读本地状态的子命令 |
+| 错误输入的退出码 | 未知命令、缺少必填参数、非法数字参数各有失败测试，断言非零退出码和错误信息 |
+| 长运行命令挂住测试 | 用依赖注入或测试替身代替真实长连接 |
 
 ## 原生测试规则
 
 `node --test` 适合保护 Node 工具的核心行为：
 
-- 参数解析和默认值。
-- 环境变量解析、显式参数覆盖环境变量的优先级。
+- 参数解析和默认值；环境变量解析，以及显式参数覆盖环境变量的优先级。
 - HTTP、本地守护进程或 MCP 协议边界。
 - 异步命令的退出码、错误传播和资源释放。
 - 本地文件或标准输入输出协议。
-- 长连接、网络和外部 SDK 调用必须使用测试替身，不在默认测试里触达真实服务。
+- 长连接、网络和外部 SDK 调用使用测试替身，不在默认测试里触达真实服务。
+- 需要 Node 的 mock API 时按 Node 当前支持的形态启用；用到实验参数时，在脚本和测试里写明原因。
 
-建议命名：
+命名：`tests/cli.test.mjs` 覆盖命令行行为，`tests/config.test.mjs` 覆盖配置和环境变量，`tests/<module>.test.mjs` 覆盖核心模块。
 
-- `tests/cli.test.mjs` 覆盖命令行行为。
-- `tests/config.test.mjs` 覆盖配置和环境变量。
-- `tests/<module>.test.mjs` 覆盖核心模块。
-- 需要 Node 测试替身能力时，可以按项目需要启用 Node 当前支持的 mock API；启用实验参数时要在脚本和测试里锁住原因。
+## 钩子与随包脚本测试
+
+随插件发布的 Node 钩子和脚本运行在用户机器上，由各 Agent 宿主调用，最容易出问题的是不同宿主传来的载荷形状。测法：
+
+| 要点 | 做法 |
+| --- | --- |
+| 作为子进程运行 | 用 `spawnSync` 运行脚本，从标准输入喂宿主的 JSON 载荷，断言退出码、标准输出和标准错误；不 `import` 脚本内部函数来测 |
+| 伪造外部命令 | 在临时目录放一个假的可执行文件（例如 `gh`、`git`），把这个目录放到 `PATH` 最前；假命令按测试需要返回固定输出，或把收到的参数写进文件供断言 |
+| 每个宿主一份载荷样例 | 每个支持的宿主保留一份真实形状的载荷夹具；字段名和大小写（驼峰或下划线）因宿主而异，新增宿主时先加夹具再改脚本 |
+| 隔离状态目录 | 用 `XDG_STATE_HOME`、`HOME` 之类的环境变量指向 `mkdtemp` 目录，不读写开发者本机状态；脚本会写会话或凭证文件时，断言目录和文件权限（例如 `0700`、`0600`） |
+
+这些脚本同样要进 `node --check` 和 ESLint 的覆盖范围。
 
 ## 敏感配置和输出规则
 
-Node 工具经常处理令牌、密钥或本地服务地址，门禁应保护这些边界：
+- 状态输出可以展示应用标识、会话或资源标识、服务地址和布尔检查结果，但不得输出密钥、访问令牌或完整认证头。
+- 错误消息不得拼接敏感值原文；测试用假值断言输出不包含该值。
+- 使用 secrets 的真实集成检查只放合入后或定时工作流，并关闭调试输出。
+- 诊断报告、日志和临时文件若可能包含环境变量，要显式过滤，或不在持续集成上传。
+- 默认测试不读取开发者机器上的真实配置文件，除非用户明确选择真实集成测试。
 
-- 状态输出可以展示 `appId`、`chatId`、服务地址和布尔检查结果，但不得输出 `appSecret`、访问令牌或完整认证头。
-- 错误消息不得拼接 secret 原文；测试要用假 secret 断言输出不包含该值。
-- GitHub Actions 中使用 secrets 的 live 检查只能放合入后或定时 workflow，并关闭调试输出。
-- 诊断报告、日志和临时文件若可能包含环境变量，应有显式过滤或不在 CI 上传。
-- 默认测试环境不得读取开发者机器上的真实配置文件，除非用户明确选择 live 测试。
+## 发布包内容测试
 
-## 包形态规则
+`npm pack --dry-run` 无论包里少了什么都返回成功，不构成门禁。发布到 npm 或经 `npx` 调用的工具，用一条真正解包断言的测试保护“包里有运行时要的东西”：
 
-发布到 npm 或通过 `npx` 调用的工具至少保护这些点：
+1. 用 `npm pack --pack-destination <mkdtemp 目录>` 打包。
+2. 读取这个目录，找唯一的 `.tgz`。不要解析 `npm pack --json` 的输出：它的形状随 npm 主版本变化（2026-12 来源仓库记录到 npm 12 把数组改成了以包名为键的对象）。
+3. 用 `tar -tzf` 列出文件，断言 `package/<bin-entry>`、`main` 或 `exports` 指向的文件，以及运行时按路径读取的模板、技能、清单等资源都在包里；需要检查内容时用 `tar -xOzf` 取单个文件。
 
+规则：
+
+- 运行时只读取随包发布的路径。新增运行时会读取的文件时，同时加进 `files` 和这条测试的断言；运行时读取了没打进包的文件，是这类工具最常见的发布缺陷。
 - `files` 只包含运行时目录、README、LICENSE 和必要资源。
-- `bin` 指向入包文件；`npm pack --dry-run --json` 输出必须包含该文件。
-- `engines.node` 和 CI Node 版本一致；最低版本要覆盖实际使用的 Node API。
-- 包名、版本、license、repository、homepage 和 README 不能缺失。
-- `package-lock.json` 必须提交；CI 用 `npm ci` 而不是 `npm install`。
-- 如果目标不是 Git 仓库，先报告这一点；不要建议配置 required status check 或本地 hook，直到用户确认要初始化仓库或把样本迁入真实仓库。
-- 合入 `main` 后可以加 tarball 安装烟测：生成包、在临时目录安装，再执行 `--help` 或无凭证子命令。
+- `engines.node` 与持续集成固定的 Node 主版本一致；最低版本要覆盖实际用到的 Node API。
+- 合入 `main` 后可以加安装冒烟：打包后在临时目录安装，再经安装出的命令执行 `--help` 或只读子命令。
+- 目标不是 Git 仓库时先报告这一点；用户确认初始化仓库前，不建议必需检查或本地钩子。
 
-## ESLint 规则清单和配置契约
+## 插件载荷契约（可选）
 
-不是所有 Node 工具都需要一开始引入 ESLint 或 TypeScript。选择规则：
+仓库随自己发布 Agent 插件或技能时加这组契约测试：
 
-- L1 小工具：`node --check`、`node --test`、命令行冒烟、包形态检查通常足够。
-- L2 生产工具：如果已经发布到 npm、作为本地守护进程运行、提供 MCP 服务、已有多人协作或模块边界复杂，增加 ESLint。
-- L3 大型工具或 SDK：如果 API 契约复杂，增加 TypeScript 或 `checkJs`，并用 `tsc --noEmit` 阻塞 PR。
+| 拦什么 | 做法 |
+| --- | --- |
+| 清单版本不一致 | 各运行时清单（例如 `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`）和市场清单里的版本都等于 `package.json` 的版本 |
+| 技能头信息解析失败 | 用严格的 YAML 解析器解析每个 `SKILL.md` 的头信息，断言必需字段存在 |
+| 技能引用失效 | 收集技能正文里的相对路径引用，断言文件都存在 |
+| 钩子配置写了宿主不认的字段 | 解析 `hooks/hooks.json`，断言顶层只出现宿主支持的字段 |
 
-纯 JavaScript Node 工具可以先用 `@eslint/js` 推荐规则，再加下面这些 bug-prevention 规则。规则名需要新增或升级时，从上方 ESLint 官方文档确认。
+## 配置防漂移测试的 Node 落点
 
-```js
-import js from "@eslint/js";
-import globals from "globals";
+边界见 `../../references/three-layer-model.md`：只锁有外部消费者的契约。Node 工具里的落点：
 
-export default [
-  js.configs.recommended,
-  {
-    files: ["src/**/*.js", "tests/**/*.mjs", "eslint.config.js"],
-    languageOptions: {
-      ecmaVersion: "latest",
-      sourceType: "module",
-      globals: {
-        ...globals.node,
-      },
-    },
-    rules: {
-      "array-callback-return": "error",
-      eqeqeq: ["error", "always", { null: "ignore" }],
-      "no-console": ["error", { allow: ["warn", "error"] }],
-      "no-eval": "error",
-      "no-implied-eval": "error",
-      "no-implicit-coercion": ["error", { boolean: true, number: true, string: true }],
-      "no-new-func": "error",
-      "no-param-reassign": ["error", { props: false }],
-      "no-promise-executor-return": "error",
-      "no-return-assign": ["error", "always"],
-      "no-unused-expressions": "error",
-      "no-use-before-define": ["error", { functions: false, classes: true, variables: true }],
-      "no-var": "error",
-      "prefer-const": ["error", { destructuring: "all", ignoreReadBeforeAssign: true }],
-      "prefer-promise-reject-errors": "error",
-      radix: "error",
-    },
-  },
-  {
-    files: ["src/cli.js"],
-    rules: {
-      "no-console": "off",
-    },
-  },
-];
-```
+| 契约 | 锁什么 | 不锁什么 |
+| --- | --- | --- |
+| 包契约 | `bin` 入口存在且有 shebang；`quality` 脚本存在；`engines.node` 与工作流里的 Node 版本一致 | 各脚本的完整字符串、`files` 的逐项内容、`license`、`repository` 等元数据 |
+| lint 契约 | 用 ESLint 的 `calculateConfigForFile` 取生效配置，只断言两三条被意外关掉会出事的规则（例如 `no-eval`、`no-console`）的严重度，以及按目录放开的边界：库文件禁止 `console`，`<bin-entry>` 允许 | 每条规则解析后的完整元组和默认选项，它们会随 ESLint 升级变化 |
+| 工作流契约 | 必需检查名、`npm ci`、`npm run quality`、Node 版本 | 动作版本、`permissions`、触发类型的逐字匹配 |
 
-规则意图：
+## ESLint 规则清单
 
-- 禁止测试以外直接访问真实外部服务。
-- 禁止业务模块直接读取 `process.env`，统一走配置模块。
-- 禁止 CLI 层之外调用 `process.exit`。
-- 禁止深层模块写 `console.log`，统一走输出适配器。
-- 对未处理 Promise、未使用变量和导入顺序使用严格规则。
-- 禁止动态执行和隐式类型转换，降低命令行工具处理用户输入时的事故面。
-- 允许 `src/cli.js` 直接输出，但库模块和协议模块必须通过输出适配器或返回值表达结果。
+不是所有 Node 工具都要一开始引入 ESLint 或 TypeScript：
 
-lint configuration contract 示例。测试要验证 ESLint 解析后的最终规则，不要只做字符串匹配：
+- L1 小工具：`node --check`、`node --test`、命令行冒烟和发布包内容测试通常足够。
+- L2 生产工具：已经发布到 npm、作为本地守护进程运行、提供 MCP 服务、多人协作或模块边界复杂时，加 ESLint。
+- L3 大型工具或 SDK：API 契约复杂时，加 TypeScript 或 `checkJs`，类型检查阻塞拉取请求。
 
-```js
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
+在 `@eslint/js` 推荐规则之上加这些规则。`files` 覆盖所有交付脚本目录和测试，`<bin-entry>` 和配置模块用单独的配置块放开输出、退出和环境变量。规则名需要新增或升级时，从上方官方文档确认。
 
-import { ESLint } from "eslint";
+| 规则 | 拦什么 |
+| --- | --- |
+| `eqeqeq`（`null: "ignore"`）、`no-implicit-coercion` | 隐式类型比较和转换 |
+| `no-eval`、`no-implied-eval`、`no-new-func` | 动态执行，命令行处理用户输入时事故面最大 |
+| `no-promise-executor-return`、`prefer-promise-reject-errors` | Promise 构造器误返回值、拒绝值不是 `Error` |
+| `array-callback-return`、`no-param-reassign`、`no-return-assign`、`no-unused-expressions`、`no-use-before-define`、`no-var`、`prefer-const`、`radix` | 常见笔误类缺陷 |
+| `no-console`（允许 `warn`、`error`），`<bin-entry>` 关闭 | 库模块直接输出，应改走返回值或输出适配器 |
+| `no-restricted-properties` 限制 `process.exit` 和 `process.env`，`<bin-entry>` 与配置模块放开 | 库模块退出进程、绕开配置模块读环境变量 |
+| typescript-eslint 的浮空 Promise 规则（需要类型信息，规则名和配置查其官方文档） | 未处理的 Promise；纯 JavaScript 仓库没有类型信息时不加 |
 
-const eslint = new ESLint();
-const libraryConfig = await eslint.calculateConfigForFile("src/lark/doctor.js");
-const cliConfig = await eslint.calculateConfigForFile("src/cli.js");
+## TypeScript 形态
 
-describe("lint configuration contract", () => {
-  it("enables stricter bug-prevention rules for source and tests", () => {
-    assert.deepEqual(libraryConfig.rules.eqeqeq, [2, "always", { null: "ignore" }]);
-    assert.deepEqual(libraryConfig.rules["no-var"], [2]);
-    assert.deepEqual(libraryConfig.rules["prefer-const"], [
-      2,
-      { destructuring: "all", ignoreReadBeforeAssign: true },
-    ]);
-    assert.deepEqual(libraryConfig.rules["no-implicit-coercion"], [
-      2,
-      {
-        allow: [],
-        boolean: true,
-        disallowTemplateShorthand: false,
-        number: true,
-        string: true,
-      },
-    ]);
-  });
+已经用 TypeScript 写的 Node 命令行，用下面的形态让“构建、类型检查、测试的都是将来发布的代码”：
 
-  it("prevents dynamic execution and unstructured promise failures", () => {
-    assert.deepEqual(libraryConfig.rules["no-eval"], [2, { allowIndirect: false }]);
-    assert.deepEqual(libraryConfig.rules["no-new-func"], [2]);
-    assert.deepEqual(libraryConfig.rules["no-implied-eval"], [2]);
-    assert.deepEqual(libraryConfig.rules["prefer-promise-reject-errors"], [
-      2,
-      { allowEmptyReject: false },
-    ]);
-  });
+- `build` 就是 `tsc`，兼做类型检查，不另设 `typecheck` 脚本。
+- 用一份独立的 `tsconfig.test.json`，包含 `src` 和 `tests`，输出到单独目录（例如 `dist-test`），让测试代码也过类型检查。
+- `pretest` 先跑 `build`；`test` 先跑 `tsc -p tsconfig.test.json`，再对编译产物运行 `node --test`。
+- 两份 `tsconfig` 都不包含的脚本（例如随插件发布的 `.mjs`）按 package scripts 一节接进 `node --check`。
 
-  it("allows console output only in the CLI entrypoint", () => {
-    assert.deepEqual(libraryConfig.rules["no-console"], [2, { allow: ["warn", "error"] }]);
-    assert.deepEqual(cliConfig.rules["no-console"], [0, { allow: ["warn", "error"] }]);
-  });
-});
-```
+TypeScript 或 `checkJs` 优先约束：公共配置对象、命令参数和协议消息结构；MCP 工具输入输出 schema；本地守护进程状态机和错误码联合类型。
 
-## TypeScript 可选增强
+## GitHub 工作流规则
 
-TypeScript 或 `checkJs` 可以优先约束：
+拉取请求门禁的骨架（推送 `main`、`concurrency`、草稿任务级 `if`、不用工作流级路径过滤）见 `../../references/invocation-examples.md`。Node 侧要点：
 
-- 公共配置对象、命令参数和协议消息结构。
-- MCP 工具输入输出 schema。
-- 本地守护进程状态机和错误码联合类型。
+- 任务用 `actions/setup-node` 固定最低支持主版本并打开 `cache: npm`，步骤只有 `npm ci` 和 `npm run quality`。
+- 任务名固定（例如 `Node Tool Gates`），它就是规则集里的必需检查名；落地后读回规则集确认它确实是必需检查。
+- 单包仓库不需要规划器。
+- 用 `timeout-minutes` 防止长连接测试挂住；权限默认只给 `contents: read`。
+- 真实集成检查单独一个工作流，用 `workflow_dispatch`、`schedule` 或合入 `main` 后触发。
 
-## GitHub workflow 规则
+## 发布工作流规则
 
-PR 门禁默认形态：
+发布路径和拉取请求门禁分开，形态如下：
 
-```yaml
-name: Node Tool Gates
+| 环节 | 做法 |
+| --- | --- |
+| 触发 | 推送 `v*` 标签；`workflow_dispatch` 带一个 `dry_run` 输入，默认 `true`。发布步骤只在运行于标签引用上、并且是标签推送或 `dry_run` 为 `false` 的手动运行时执行；在分支上手动运行只做预检 |
+| 校验 | 标签去掉 `v` 后必须等于 `package.json` 的版本；然后 `npm ci` 和 `npm run quality`，复用统一入口，不另列 `test`、`build`、打包步骤 |
+| 工具链 | 固定 npm 主版本，不用 `npm install -g npm@latest`：拉取请求门禁用 Node 自带的 npm，发布时才升级的话，问题只在发布时暴露。2026-12 来源仓库在用：发布任务 Node 24、npm 固定 11 系列；它的注释写明可信发布要求 npm 11.5.1 以上，Node 22 自带的 npm 10 会返回 401，npm 12.0.0 下 `npm publish --provenance` 报 `MODULE_NOT_FOUND`。以目标仓库为准，升级前查 npm 官方发布说明 |
+| 发布 | 优先可信发布，工作流需要 `id-token: write`，用 `npm publish --provenance`；仍用 `NPM_TOKEN` 时说明这是兼容旧流程的折中 |
+| GitHub Release | npm 发布成功后执行 `gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag`，标签带连字符时加 `--prerelease`；需要 `contents: write` |
+| 私有包或只发插件的仓库 | 删掉 npm 发布和 `id-token`，保留标签与版本一致检查、`npm run quality` 和 GitHub Release |
 
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-
-permissions:
-  contents: read
-
-jobs:
-  node-tool:
-    name: Node Tool Gates
-    if: github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci
-      - run: npm run quality
-```
-
-规则：
-
-- required check 名称固定，例如 `Node Tool Gates`。
-- 不使用 workflow 级 `paths-ignore`，避免 required check 在文档 PR 上消失。
-- 小仓库不需要 planner；monorepo 才加 plan step。
-- 使用 `timeout-minutes` 防止长连接测试挂住。
-- workflow 权限默认最小化；PR 基础门禁通常只需要 `contents: read`。
-- `actions/checkout` 和 `actions/setup-node` 的主版本会变化，落地时按官方文档确认当前推荐主版本；不要长期复制旧样例。
-- live 集成检查单独 workflow，使用 `workflow_dispatch`、`schedule` 或合入 `main` 后触发。
-
-quality workflow contract 示例。这样可以防止 required check 名称、触发事件或质量入口被意外改掉：
-
-```js
-import { describe, it } from "node:test";
-import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-
-const workflow = readFileSync(".github/workflows/quality.yml", "utf8");
-
-describe("quality workflow contract", () => {
-  it("defines a stable required check for pull requests", () => {
-    assert.match(workflow, /^name: Node Tool Gates$/m);
-    assert.match(workflow, /^\s{2}pull_request:$/m);
-    assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review\]/);
-    assert.match(workflow, /^\s{4}name: Node Tool Gates$/m);
-    assert.match(workflow, /github\.event\.pull_request\.draft == false/);
-  });
-
-  it("runs the repository quality entry on the supported Node version", () => {
-    assert.match(workflow, /permissions:\n\s+contents: read/);
-    assert.match(workflow, /uses: actions\/checkout@v5/);
-    assert.match(workflow, /uses: actions\/setup-node@v5/);
-    assert.match(workflow, /node-version: "22"/);
-    assert.match(workflow, /run: npm ci/);
-    assert.match(workflow, /run: npm run quality/);
-  });
-});
-```
-
-## npm 发布 workflow 规则
-
-发布到 npm 的命令行工具，建议把发布路径和 PR 基础门禁分开。发布 workflow 可以由 tag 触发；`workflow_dispatch` 只作为手工预检入口，常规手工运行通常选择 branch，不应被描述成绕过 tag 的发布开关：
-
-```yaml
-name: Release
-
-on:
-  push:
-    tags:
-      - "v*"
-  workflow_dispatch: {}
-
-permissions:
-  contents: write
-  id-token: write
-
-jobs:
-  release:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "24"
-          registry-url: "https://registry.npmjs.org"
-      - run: npm install -g npm@latest
-      - run: npm ci
-      - name: Verify tag matches package.json version
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION=$(node -p "require('./package.json').version")
-          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-            echo "::error::Tag '$GITHUB_REF_NAME' does not match package.json version '$PKG_VERSION'."
-            exit 1
-          fi
-      - run: npm test
-      - run: npm run build
-      - run: npm pack --dry-run
-      - name: Publish to npm
-        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
-        run: npm publish --access public --provenance
-```
-
-规则：
-
-- npm 发布优先使用可信发布（Trusted Publishing）或 provenance（来源证明），避免长期 npm token。
-- workflow 需要 `id-token: write` 才能使用开放身份连接发布；如果仓库仍用 `NPM_TOKEN`，要明确这是兼容旧流程的折中。
-- 手工运行默认只做发布预检；如果团队要允许手工发布，必须先确认工作流是否运行在 tag ref 上，不要把 branch 上的 `workflow_dispatch` 误当作发布路径。
-- tag 版本必须等于 `package.json` 版本，避免发布不可追溯的包版本。
-- 发布前至少运行 `npm test`、`npm run build` 和 `npm pack --dry-run`。如果 `npm run quality` 已包含这些步骤，也可以直接复用。
-- `node-version` 可用最低支持版本做保守发布，也可用当前稳定版本做发布工具链；无论选择哪一种，都要在 PR CI 固定最低支持主版本。
+发布任务的 Node 版本可以高于拉取请求门禁固定的最低支持版本，因为可信发布对 npm 版本有下限；发布任务里先跑 `npm run quality`，发布工具链上也就过了一次门禁。
 
 ## 版本规则
 
-版本选择建议：
-
-- Node 版本以 `engines.node` 为起点；CI 固定最低支持主版本。
-- 如果需要前向兼容信号，再增加当前最新稳定主版本矩阵，但不要把最新版作为唯一 required check。
-- npm 精确版本通常跟随 Node 附带版本；依赖精确版本由 `package-lock.json` 固定。
-- 新增 ESLint、TypeScript 或测试框架时，用 package manager 写入锁文件，并把升级验证纳入配置漂移测试。
+- Node 版本以 `engines.node` 为起点，拉取请求门禁固定最低支持主版本；前向兼容矩阵只作补充信号。
+- 依赖精确版本由 `package-lock.json` 固定；新增 ESLint、TypeScript 或测试框架时，用包管理器写入锁文件。
+- 本文出现的工具版本只是来源仓库的现状，以目标仓库在用的为准，引入新版本前查官方发布说明。

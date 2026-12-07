@@ -1,90 +1,61 @@
 # Swift iOS 质量门禁参考
 
-## 已验证来源项目
+## 来源项目
 
-CurioSea-iOS 提供了来源模式。已观察到的硬门禁入口是 `Tools/Quality/check-ios-affected.swift`，配套检查包括 Swift 格式化、SwiftLint、SwiftLint analyze、package 边界、本地化、依赖解析和设计 token 契约。
+本参考来自一个生产级 iOS 仓库（2026-12 快照）：业务代码放在 SwiftPM 本地包里，Xcode 工程只做应用壳和扩展。硬门禁入口是一个受影响派发器，配套检查有 `swift format`、SwiftLint、SwiftLint analyze、包边界、本地化、依赖解析、设计令牌和构建身份契约测试。下文的脚本名都是占位，按共享参考的 `tools/quality/` 命名，以目标仓库为准。
 
-GitHub 侧模式是在默认分支启用 active 状态的 ruleset、拉取请求要求、required conversation resolution、code owner review，以及名为 `Quality Script Tests` 的 required check。
+来源项目的远端规则集只要求压缩合并、代码所有者审查和处理完评审对话，没有必需状态检查。把门禁任务设为必需检查仍是推荐做法；读回实际生效规则的方法见 `../../references/github-review-and-rulesets.md`。
 
 ## 第一层：工具选型和版本策略
 
-| 工具 | 作用 | 版本选择建议 |
+版本一致、不静默降级的通用原则见 `../../references/three-layer-model.md`，下表只写 iOS 侧的落点。
+
+| 工具 | 作用 | 版本与要点 |
 | --- | --- | --- |
-| Swift toolchain / Xcode | 编译、测试、Swift Package Manager 解析、`swift format`、iOS 平台 analyze 构建 | PR Linux workflow 用 `SWIFT_TOOLCHAIN_VERSION` 做单一来源；Xcode 的 Swift 语言模式不要和 Linux toolchain 变量混用；macOS runner 上的 Xcode 版本要在合并后门禁里显式固定或打印 |
-| `swift format lint` | 检查 Swift 格式，适合按 diff 文件列表跑 | 跟随 Swift toolchain；配置放 `.swift-format`，升级 toolchain 时先跑格式脚本自测和代表性格式 diff |
-| SwiftLint | 补 Swift 编译器和 `swift-format` 不覆盖的结构性约束 | 本机优先 `swiftlint`；没有本机二进制时用 Docker 镜像兜底，例如 `ghcr.io/realm/swiftlint:0.63.2`；镜像 tag 写进脚本默认值并允许环境变量覆盖 |
-| SwiftLint analyze | 依赖真实编译日志，执行文件局部 analyzer 规则 | 只放在 macOS / Xcode 环境；用真实 iOS 构建日志，不用宿主 `swift build`；升级 SwiftLint 或 Xcode 时必须关注 analyzer 覆盖文件数 |
-| `check-ios-affected.swift` | 根据 diff 推导最小门禁任务，避免本地 pre-push 全量过慢 | 作为项目源码维护；用 Swift 脚本自测锁路径分类、Package 描述解析和任务输出协议 |
-| package 边界 / 依赖解析 / 本地化脚本 | 执行项目架构和资源规则 | 规则与脚本同仓库版本化；脚本改动应触发全量门禁，因为它改变“怎么检查” |
-| GitHub Actions | 提供不可绕过的 required check | `actions/checkout` 等 action 使用稳定主版本或提交 SHA；Swift setup action 可用提交 SHA 固定；required check 名以 PR 页面实际 job 名为准 |
+| Swift 工具链与 Xcode | 编译、测试、SwiftPM 解析、`swift format`、iOS 平台 analyze 构建 | 最低版本的单一来源是 `Package.swift` 第一行的 `swift-tools-version`。版本检查脚本提供两种模式：`--ci-env` 把版本读出来交给 Linux 任务安装；`--exact` 在 macOS 门禁上校验编译器正好等于最低版本，因为更新的编译器会放过旧版本才报的错，形成假绿。macOS runner 用默认 Xcode，但先跑这项校验 |
+| `swift format lint` | 检查 Swift 格式，适合按差异文件列表跑 | 跟随工具链；配置放 `.swift-format`，升级工具链时先跑格式脚本自测和代表性格式差异 |
+| SwiftLint | 补编译器和 `swift format` 不覆盖的结构性约束 | 版本写在 lint 脚本的常量里，本机二进制、Docker 兜底镜像（`ghcr.io/realm/swiftlint:<版本>`）和持续集成下载链接三处一致；本机版本不一致时以区别于违规的退出码失败，并指向安装说明，不悄悄改用别的版本。2026-12 来源仓库在用 0.65.0，以目标仓库为准，升级前查官方发布说明 |
+| SwiftLint analyze | 依赖真实编译日志，执行文件局部 analyzer 规则 | 只在 macOS 和 Xcode 环境跑，用真实 iOS 构建日志，不用宿主 `swift build`。构建目标用 `generic/platform=iOS` 加 `CODE_SIGNING_ALLOWED=NO`，模拟器目标会把两个架构各编一遍。分析范围从 SwiftPM 描述推导应用产品可达的 `Sources`，不手列。SwiftLint 对编译日志里找不到编译命令的文件会静默跳过且仍以 0 退出，所以要加覆盖率守卫：实际分析的文件数占范围的比例低于阈值就失败（来源仓库取 99%） |
+| 受影响派发器 | 根据差异推导最小门禁任务，让本地 pre-push 不必全量 | 作为项目源码维护，配自测锁住路径分类、包描述解析和任务输出协议；规划器边界见 `../../references/invocation-examples.md` |
+| 自写检查器 | 包边界、依赖解析、本地化、指令索引等项目规则 | 与规则同仓库版本化，改动它们属于控制面改动，触发全量；具体形状见 `concrete-rules.md` |
+| 检查器预编译 | 避免 `swift <单文件脚本>` 每次重编：自测反复拉起检查器时，一个任务里同一份源码会被编译上百次 | 按目录扫描 `check-*.swift` 编成原生二进制；二进制旁留一份编译时的源码副本，副本与当前源码不一致就重编或退回解释执行，避免旧二进制跑新源码造成假绿；持续集成不缓存这批产物 |
+| Agent 工具版本检查（可选） | Agent 用的 MCP 等外部工具版本漂移 | 在配置文件里固定版本，pre-push 按被推送提交里的配置校验 |
+| GitHub Actions | 不可绕过的必需检查 | 动作版本以目标仓库在用的为准。来源仓库在 Linux 任务里用 `swift-actions/setup-swift` 的 `v3`（基于 Swiftly，要先导入 Swift 签名公钥，并缓存 Swiftly 的安装目录）并钉到提交号；2026-12 时 `v3` 标签与一个 beta 标签指向同一提交，采用前查官方发布说明确认是否已正式发布 |
 
-## 第二层：现有规则配置参考
+## 第二层：规则配置概览
 
-| 配置或脚本 | 当前规则参考 |
+| 配置或检查器 | 规则摘要 |
 | --- | --- |
-| `.swiftlint.yml` | `only_rules` 显式严格集，覆盖运行时安全、明显错误、Swift 并发、性能、遗留 API、lint 治理、SwiftUI 可访问性、本地化和复杂度 |
-| `.swiftlint.yml` analyzer | 只启用文件局部 analyzer 规则；需要全程序视野的 analyzer 规则不启用，因为测试文件无法稳定 analyze |
-| `.swiftlint.yml` thresholds | 复杂度、文件长度、函数长度、闭包长度、嵌套深度和类型长度有 warning/error 阈值；高风险可空逃生口升为 error |
-| `.swiftlint.yml` custom_rules | SwiftUI 和 display model 的用户可见字符串必须本地化，覆盖 `Text`、`Label`、`Button`、`navigationTitle`、`accessibilityLabel` 等形态 |
-| `check-package-boundaries.swift` | 从 `Package.swift` 推导 target 和依赖关系，守 package 边界，不手维护映射表 |
-| `check-localization.swift` | 校验 `.xcstrings` 和源码本地化契约 |
-| `check-package-dependency-resolution.swift` | 校验 Swift Package 依赖解析和锁文件漂移 |
-| `check-ios-affected-tests.swift` 等脚本自测 | 锁住 dispatcher、hook、SwiftLint、format、analyze、package 边界、本地化、依赖解析的行为，防门禁自身漂移 |
+| `.swiftlint.yml` 的 `only_rules` 与阈值 | 显式白名单，覆盖运行时安全、明显错误、Swift 并发、性能、遗留 API、lint 治理、SwiftUI 可访问性和复杂度；入口统一加 `--strict` |
+| `.swiftlint.yml` 的 analyzer | 只启用文件局部规则；需要全程序视野的不启用，因为测试文件无法稳定 analyze |
+| `.swiftlint.yml` 的 `custom_rules` | 用户可见字符串本地化，以及写成自定义规则的架构约定（日志入口、预览、领域层的不确定性来源等） |
+| `Package.swift` 的 `swiftSettings` | 警告即错误、Swift 6 语言模式、严格内存安全，统一挂到所有目标 |
+| 包边界、依赖解析、本地化、设计令牌、构建身份、指令文件 | 自写检查器或 Swift Testing 契约测试，见 `concrete-rules.md` |
+| 检查器自测 | 锁住派发器、钩子、SwiftLint 规则夹具、格式、analyze、包边界、本地化、依赖解析的行为，防门禁自身漂移 |
 
-## 具体规则文件
-
-具体 SwiftLint 规则清单、阈值、analyzer 取舍、本地化自定义规则和项目自定义 gate 建议见 `concrete-rules.md`。需要写入或调整目标仓库规则配置时，先读取该文件，不要只依赖本总览。
+写入或调整目标仓库规则配置前，先读 `concrete-rules.md`，不要只依赖本概览。
 
 ## 第三层：触发时机建议
 
-| 时机 | 适合检查 | 不适合检查 | 当前参考 |
-| --- | --- | --- | --- |
-| `pre-commit` | `git diff --cached --check`，空白和冲突标记 | 编译、测试、analyze | `.githooks/pre-commit` |
-| `pre-push` | `check-ios-affected.swift` 受影响门禁：格式、SwiftLint、package 边界、本地化、依赖解析、受影响测试 target | 真机平台 analyze、全包测试、模拟器回归 | `.githooks/pre-push` 将 `remote_sha/local_sha` 传给 dispatcher |
-| PR CI | 脚本自测、dispatcher 自测、Swift 格式、SwiftLint changed scope、依赖解析、本地化 | macOS 重型全包测试和 analyze | `.github/workflows/pr-quality-checks.yml` 的 `Quality Script Tests` |
-| 合入 `main` 后 | macOS 全包测试、package boundary 全量、SwiftLint analyze | 秒级格式检查 | `.github/workflows/swift-package-gates.yml` |
-| 定时 workflow | 模拟器、Maestro、截图或昂贵端到端回归 | 每个 PR 都必须阻塞的基础静态检查 | 当前以回归提示为主；如果自动化稳定，再移入定时或发版前 workflow |
+| 时机 | 适合检查 | 不适合检查 |
+| --- | --- | --- |
+| Agent 会话启动 | 运行钩子检查器的修复模式，修复 `core.hooksPath`；规则见 `../../references/three-layer-model.md`。自测覆盖未设置、指向 git 默认目录、用户自定义路径三种情形 | 检查本身 |
+| `pre-commit` | `git diff --cached --check`，空白和冲突标记 | 编译、测试、analyze |
+| `pre-push` | 派发器的受影响门禁（格式、SwiftLint、包边界、本地化、依赖解析、受影响测试目标）、外部工具版本检查、增量 SwiftLint analyze（失败阻断推送） | 全包测试、模拟器回归 |
+| 拉取请求持续集成 | 检查器与派发器自测、格式、SwiftLint 改动范围、依赖解析、本地化、指令索引、外部工具版本；工作流契约放进独立任务，与主门禁任务互为备份 | macOS 重型全包测试和全量 analyze |
+| 合入 `main` 后 | macOS 全包测试、包边界全量 | 秒级格式检查 |
+| 定时（工作日） | 不经派发器的全量 analyze，兜住跳过钩子和增量遗漏；模拟器、Maestro、截图等昂贵回归 | 每个拉取请求都必须阻塞的基础静态检查 |
+| 手动触发 | 重型检查的完整复验，例如升级 Xcode、SwiftLint 或工具链之后 | 日常门禁 |
 
-基于 diff 的本地检查建议：
+macOS 包测试容易挂死：测试步骤单独设超时，短于任务级超时，超时前先对测试进程采样留证据；用 xUnit 输出做耗时摘要时，摘要失败不能覆盖测试的退出码。
 
-- `pre-push` 从 Git hook stdin 读取 `local_sha remote_sha`，已有远端分支只检查 `remote_sha..local_sha`，新分支回退到 `merge-base local_sha origin/main`。
-- dispatcher 先按路径分类；改到门禁脚本、hook、`Package.swift`、`.swiftlint.yml` 等 sentinel 文件时退回全量。
-- 生产源码用 `swift package describe --type json` 推导反向依赖闭包；不要手写 target 映射表。
-- docs-only 或无法被可执行检查证明的散文文件可以本地跳过，但 PR required check 仍要稳定上报。
+## 基于差异的本地检查
 
-## 示例
+- 新分支首推的比对基准：先取上游跟踪分支的共同祖先；没有上游时沿主线回溯到第一个已在推送目标远端上的提交，这样叠加在另一个分支上的分支只检查自己的部分；都算不出才退回默认分支并打印原因。只信任推送目标远端上的提交，因为本地其他引用可能从未推送过。
+- 增量 analyze 读的是工作树，范围却来自被推送提交。启动前要求被推送提交等于 `HEAD`，且 analyzer 的输入（`Sources`、包清单、lint 配置、Xcode 工程）没有未提交改动；与 analyzer 无关的文件不受这条限制。通用骨架见 `../../references/invocation-examples.md`。
+- 改到门禁脚本、钩子、`Package.swift`、`.swiftlint.yml`、`.swift-format` 等控制面文件时退回全量。
+- 生产源码用 `swift package describe --type json` 推导反向依赖闭包，不手写目标映射表。
+- 除全量哨兵外，还有一类轻量路由：只被某一个检查或测试目标解析的文件，只派发那一项。例如指令文件派发指令索引检查，Maestro 流程派发它的校验，pbxproj、scheme、测试计划和 xcconfig 派发构建身份契约测试目标，评审工作流派发工作流契约。准入判据和“新检查的输入要接进路由”见 `../../references/invocation-examples.md`。
+- 派发器至少提供四种入口：干跑打印会派发的任务、跑受影响、强制全量、只打印 analyze 选中的文件。入口名和环境变量由目标仓库定。
 
-共享脚本和 workflow 模板见 `../../references/invocation-examples.md`。iOS 侧可以按下面形态落地：
-
-```sh
-# 本地查看某次改动会派发什么
-swift Tools/Quality/check-ios-affected.swift --print-tasks <path>...
-
-# 本地跑当前分支受影响门禁
-swift Tools/Quality/check-ios-affected.swift
-
-# 强制跑全量门禁
-IOS_QUALITY_SCOPE=all swift Tools/Quality/check-ios-affected.swift
-```
-
-```yaml
-jobs:
-  quality-scripts:
-    name: Quality Script Tests
-    if: github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - uses: swift-actions/setup-swift@7ca6abe6b3b0e8b5421b88be48feee39cbf52c6a
-        with:
-          swift-version: "${{ env.SWIFT_TOOLCHAIN_VERSION }}"
-      - run: swift Tools/Quality/check-ios-affected-tests.swift
-      - run: Tools/Quality/check-swift-format.sh
-      - run: Tools/Quality/check-swiftlint.sh
-        env:
-          SWIFTLINT_SCOPE: changed
-          SWIFTLINT_BASE_REF: ${{ github.event.pull_request.base.sha }}
-          SWIFTLINT_HEAD_REF: ${{ github.event.pull_request.head.sha }}
-```
+拉取请求工作流骨架、工作流契约任务和比对范围的取法见 `../../references/invocation-examples.md`。iOS 的 Linux 任务在安装 Swift 前先用版本检查脚本的 `--ci-env` 模式从 `swift-tools-version` 读出版本，不在工作流里手写版本号。

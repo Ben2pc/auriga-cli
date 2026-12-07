@@ -53,7 +53,7 @@ const plugins = [
   },
   {
     name: "quality-gate-scaffolder",
-    version: "0.2.3",
+    version: "0.3.0",
     hasHooks: false,
     nativeManifests: [
       ".claude-plugin/plugin.json",
