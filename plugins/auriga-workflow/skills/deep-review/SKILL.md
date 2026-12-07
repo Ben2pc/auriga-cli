@@ -60,7 +60,7 @@ description: "审查拉取请求或用户明确指定的代码差异；显式调
 | 审查者 | 候选信号 |
 |---|---|
 | `spec-conformance` | 通用候选；存在权威要求、范围边界或行为承诺时优先考虑 |
-| `docs-sync` | 通用候选；差异可能使承重文档漂移或文档资产失去维护价值时优先考虑 |
+| `docs-sync` | 通用候选；差异可能使承重文档漂移、文档资产失去维护价值，或改动了长期文档、`AGENTS.md`、`docs/rules/` 时优先考虑 |
 | `correctness` | `executable-behavior` |
 | `test-quality` | `executable-behavior` 或 `tests` |
 | `engineering-quality` | `maintained-code`；包括只有配置、工具链或工程流程变化的差异 |
