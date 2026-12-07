@@ -1,94 +1,68 @@
 # Node 工具质量门禁参考
 
-## 前向验证样本
+## 样例形态
 
-`lark-connect` 是前向验证时使用的 Node 工具仓库样本，不是本技能唯一的生产经验来源。它是发布型命令行工具和本地服务仓库，`package.json` 使用 ESM、`bin` 指向 `src/cli.js`，`engines.node` 为 `>=22`，脚本包含 `npm run build`、`npm run lint`、`npm test`、`npm run pack:check` 和统一的 `npm run quality`。其中 `build` 用 `node --check` 对 `src/**/*.js` 做语法检查，`test` 用 `node --test` 跑原生测试，`lint` 用 ESLint 约束危险 JavaScript 模式，`quality` 作为本地和拉取请求持续集成的共同入口。
+本技能的做法依据两类 Node 仓库在 2026-12 的门禁：
 
-这个样本说明：Node 工具门禁不应直接套用网页前端的 React、浏览器或打包器规则。低成本但有效的默认门禁应先保护命令行入口、原生测试、包形态、运行时配置、敏感环境变量边界，并把门禁脚本、lint 配置和 GitHub workflow 本身纳入配置漂移测试。
+- **发布到 npm 的 TypeScript 命令行**：`build` 用 `tsc` 兼做类型检查，测试先过类型检查再跑编译产物；发布包内容测试打包后解包断言；入口测试通过符号链接调用 `bin`；随仓库发布的插件钩子以子进程测试；插件清单与 `package.json` 的版本一致性用契约测试锁住；拉取请求和推送 `main` 都跑测试；标签触发发布，npm 发布成功后再创建 GitHub Release。
+- **只发布 Agent 插件、附带 Node 脚本的私有仓库**：`package.json` 为 `private: true`、没有 `bin`，脚本只有 `build`（`node --check`）、`lint`、`test`、`quality`，`node --check` 和 ESLint 都覆盖插件脚本目录；发布只建 GitHub Release，不发 npm。
+
+两类仓库都没有本地 git 钩子，必须阻止合并的检查都交给持续集成。Node 工具门禁不套用网页前端的浏览器或打包器规则；低成本的默认门禁先保护统一入口、命令行入口、原生测试、发布包内容和敏感值边界。
 
 ## 第一层：工具选型和版本策略
 
 | 工具 | 作用 | 版本选择建议 |
 | --- | --- | --- |
-| Node.js | 执行命令行工具、语法检查和原生测试 | CI 显式固定与 `engines.node` 兼容的版本；来源样本为 `>=22`，建议 CI 先固定 22 或当前长期支持版本，再按需加最新版矩阵 |
-| npm / `package-lock.json` | 提供可复现安装、脚本入口和发布包形态检查 | CI 使用 `npm ci`；锁文件必须提交；包发布前用 `npm pack --dry-run --json` 检查入包文件 |
-| `package.json` `quality` 脚本 | 给本地开发、hook 和 PR CI 提供同一个质量门禁入口 | 生产级单包工具优先提供；小工具可以先没有，但 PR workflow 不应把命令散落到多处 |
-| `node --check` | 对纯 JavaScript 工具做低成本语法检查 | 适合无构建步骤的 ESM 或 CommonJS 项目；不能替代 lint 或运行时测试 |
-| `node --test` | 运行 Node 原生测试 | 小型工具默认优先用原生测试；已有 Vitest 或 Jest 时可以保留，但不要同时引入多个测试框架 |
-| ESLint | 约束未被语法检查覆盖的代码质量、导入边界和危险模式 | 不是低档位必需项；发布型工具、本地守护进程、MCP 服务或多人维护工具建议作为 L2 默认项，使用当前主版本和锁文件固定精确版本 |
-| TypeScript / `tsc --noEmit` | TypeScript 工具包或 `checkJs` 项目的类型检查 | 仅当仓库已有 TypeScript 或用户明确选择类型门禁时加入；纯 JavaScript 小工具不要为门禁强行迁移 |
-| 配置漂移测试 | 把 `package.json`、包入口、脚本参数、lint 配置和 workflow 当成被测对象 | 跟业务测试同跑；改质量脚本、lint 规则或 required check 时先更新测试表达意图 |
-| `tools/quality/run_gates.sh` + planner | 给本地 hook 和 CI 提供单一入口；按 diff 决定是否跑 Node 门禁 | 小仓库可先没有 planner，直接跑全量；多人仓库或 monorepo 再加 affected 规划 |
-| GitHub Actions | PR 权威门禁、合入后包形态检查和定时外部集成检查 | required check 不要使用 workflow 级路径过滤；用 plan step 控制是否执行重任务 |
+| Node.js | 执行命令行、语法检查和原生测试 | 拉取请求门禁固定 `engines.node` 的最低支持主版本；需要前向信号时加最新版矩阵，但不作为唯一必需检查。发布任务的 Node 版本受可信发布的 npm 下限约束，见 `concrete-rules.md` 的发布一节 |
+| npm 与 `package-lock.json` | 可复现安装和统一脚本入口 | 锁文件提交，持续集成用 `npm ci`；拉取请求门禁用 Node 自带的 npm；发布任务固定 npm 主版本，不用 `npm@latest` |
+| `npm run quality` | 本地、持续集成和发布共用的唯一入口 | 所有测试和检查都要能从它到达 |
+| `node --check` | 纯 JavaScript 的低成本语法检查 | 覆盖所有交付到用户机器上的脚本目录，不只 `src`；不替代 lint 或测试 |
+| `node --test` | 原生测试 | 用默认发现规则或通配，不手写文件清单；已有 Vitest 或 Jest 时保留，不并存多个框架 |
+| ESLint | 语法检查覆盖不到的危险模式和输出、退出边界 | L2 起默认；锁文件固定精确版本 |
+| TypeScript `tsc` | 已用 TypeScript 的仓库：构建兼做类型检查，测试也过类型检查 | 纯 JavaScript 小工具不为门禁迁移；需要类型约束时可用 `checkJs` |
+| 发布包内容测试 | 打包到临时目录、解包断言 `bin` 和运行时资源都在包里 | 不依赖 `npm pack --json` 的输出形状，它随 npm 主版本变化 |
+| 钩子与随包脚本测试 | 以子进程运行随插件发布的脚本，喂各宿主的载荷，伪造外部命令 | 随仓库发布钩子或脚本时加入 |
+| 插件载荷契约 | 清单版本一致、技能头信息可解析、引用文件存在、钩子配置字段合法 | 随仓库发布 Agent 插件或技能时加入 |
+| 配置防漂移测试 | 锁包入口、统一入口、必需检查名等外部契约 | 边界见 `../../references/three-layer-model.md`，Node 落点见 `concrete-rules.md` |
+| 受影响范围规划器 | 多包仓库按差异选择要跑的包 | 单包仓库不需要，直接跑全量；多包仓库按 `../../references/invocation-examples.md` 的规划器边界做 |
+| GitHub Actions | 拉取请求与推送 `main` 的门禁、合入后安装冒烟、定时巡检、发布 | 动作主版本以目标仓库在用的为准，引入新版本前查官方发布说明 |
 
-## 第二层：现有规则配置参考
+## 第二层：规则配置参考
 
-| 配置或脚本 | 当前规则参考 |
+| 配置或脚本 | 规则 |
 | --- | --- |
-| `package.json` scripts | `build` 执行 `node --check` 覆盖源码；`test` 执行 `node --test`；`lint` 执行 ESLint；`pack:check` 执行 `npm pack --dry-run --json`；`quality` 串联本地和 PR 门禁；`typecheck` 在纯 JavaScript 样本中复用 `build`，避免制造假类型安全 |
-| `package.json` `bin` | `bin` 必须指向存在的入口文件；入口文件保留 shebang；命令行冒烟至少覆盖 `--help` 和一个无需真实外部凭证的子命令 |
-| `package.json` `files` | 只发布运行时需要的目录和 README；用 `npm pack --dry-run --json` 检查入包文件 |
-| `package.json` `engines` | 声明最低 Node 版本；CI 固定同一主版本，必要时加最新版矩阵发现前向兼容问题 |
-| ESLint 配置 | 生产级 Node 工具建议启用 bug-prevention 规则，库代码默认禁止 `console`，CLI 入口可以单独放开输出 |
-| 原生测试 | 覆盖参数解析、配置解析、本地守护进程、HTTP 客户端、MCP 协议边界、错误码和异步退出行为 |
-| 敏感配置规则 | `doctor` 或配置状态输出不得打印 secret 原文；错误消息不得包含环境变量值；测试中用假值覆盖 |
-| 网络和外部服务边界 | 默认测试不得依赖真实飞书、GitHub 或网络；真实集成放手动、合入后或定时 workflow |
-| 包形态漂移测试 | 锁住 `bin`、`files`、`engines`、必要脚本和 `npm pack --dry-run` 输出中的关键文件 |
-| lint / workflow 漂移测试 | 用 ESLint API 断言解析后的关键规则；用测试锁住 required check 名称、触发事件和 Node 版本 |
-| npm 发布门禁 | tag 版本必须等于 `package.json` 版本；发布前跑测试、构建和打包预检；使用 Trusted Publishing 或 provenance，避免长期 npm token |
+| `package.json` 脚本 | `build`、`lint`、`test` 由 `quality` 串联；纯 JavaScript 仓库不提供 `typecheck` 别名，免得让人以为有类型检查；不用 `node:test` 的测试脚本也并进 `quality` |
+| `package.json` `bin` | 指向入包文件，保留 shebang，经符号链接调用能正常输出 |
+| `package.json` `files` | 只发运行时需要的文件；运行时只读取随包发布的路径，由发布包内容测试兜住 |
+| `package.json` `engines` | 与持续集成固定的最低 Node 主版本一致 |
+| 版本号 | `--version` 输出、MCP 握手里的服务版本、插件清单版本都从 `package.json` 读取或与它一致，并有测试 |
+| ESLint 配置 | 库模块禁止 `console`、`process.exit` 和直接读 `process.env`，命令行入口和配置模块单独放开 |
+| 原生测试 | 覆盖参数解析、配置优先级、协议边界、错误码、异步退出和资源释放 |
+| 敏感配置 | 状态输出和错误消息不得包含密钥、访问令牌或认证头；测试用假值断言输出不含它 |
+| 外部服务边界 | 默认测试不碰真实第三方服务和开发者本机配置；真实集成放手动、合入后或定时工作流 |
+| 发布 | 标签版本等于 `package.json` 版本；发布前跑 `npm run quality`；固定 npm 主版本；优先可信发布 |
 
 ## 具体规则文件
 
-具体 Node 脚本规则、原生测试规则、包形态规则、ESLint/TypeScript 可选增强和配置漂移测试建议见 `concrete-rules.md`。需要写入或调整目标仓库规则配置时，先读取该文件，不要只依赖本总览。
+具体脚本规则、命令行入口测试、钩子测试、发布包内容测试、插件载荷契约、ESLint 与 TypeScript 形态、配置防漂移测试和发布工作流见 `concrete-rules.md`。需要写入或调整目标仓库规则配置时，先读取该文件，不要只依赖本总览。
 
 ## 第三层：触发时机建议
 
 | 时机 | 适合检查 | 不适合检查 | 参考建议 |
 | --- | --- | --- | --- |
-| `pre-commit` | 暂存 JavaScript/TypeScript 文件的格式、lint 自动修复、空白检查 | 全量 `node --test`、包形态、真实外部集成 | 小仓库可以先跳过，等引入 ESLint 或格式化工具后再启用 |
-| `pre-push` | `npm run build`、`npm test`、`npm run lint`、轻量命令行冒烟；有统一入口时跑 `npm run quality` | 需要真实飞书凭证、长连接或网络的测试 | 适合 Node 工具仓库默认本地硬门禁；如果 `pack:check` 很慢，可只放 PR CI |
-| 本地 hook + planner | monorepo 中只在 `src/`、`tests/`、`package.json`、锁文件或门禁脚本变化时跑 Node 门禁 | 单包小仓库中过早引入复杂 planner | planner 失败时保守跑全量 |
-| PR CI | `npm ci`、仓库统一质量入口、配置漂移测试 | 使用 workflow 级路径过滤导致 required check 不上报 | 默认推荐作为 required status check；没有统一入口时才展开为 build、lint、test、pack |
-| 合入 `main` 后 | 包安装烟测、`npx` 或 tarball 安装烟测、发布预检、tag/package 版本一致性检查 | 每个 PR 已覆盖的基础语法和单元测试 | 发布型工具建议在合入后跑；真正发布放 tag workflow |
-| 定时 workflow | 依赖审计、外部服务 live doctor、真实 API 权限冒烟 | 需要阻塞每个 PR 的基础质量门禁 | 必须使用 secrets，且不能输出敏感值 |
+| 目标仓库指令文件（AGENTS.md）里的“改了什么跑什么”表 | 告诉 Agent 和开发者按改动跑哪条命令，例如改插件脚本跑哪个测试、改发布配置跑哪条检查 | 必须阻止合并的规则 | 不装本地钩子时的默认做法 |
+| `pre-commit`（可选） | 暂存文件的格式化和 lint 自动修复 | 全量测试、打包 | 引入格式化工具后再考虑 |
+| `pre-push`（可选） | `npm run quality` | 需要外部凭证、长连接或网络的测试 | 团队明确要本地硬门禁时才加 |
+| 拉取请求和推送 `main` | `npm ci` 后跑 `npm run quality` | 工作流级路径过滤 | 设为必需检查；推送 `main` 的运行覆盖只改插件载荷、不触发发布的变更，骨架见 `../../references/invocation-examples.md` |
+| 合入 `main` 后 | 打包后在临时目录安装，再执行 `--help` 或只读子命令 | 拉取请求已覆盖的检查 | 发布型命令行建议加 |
+| 定时工作流 | 依赖审计、对外部服务做只读自检的命令、真实接口权限冒烟 | 必须阻塞每个拉取请求的基础门禁 | 使用 secrets，且不输出敏感值 |
+| 发布 | 标签与版本一致、`npm run quality`、发布、GitHub Release | 发布时临时升级工具链 | 见 `concrete-rules.md` 的发布一节 |
 
-基于 diff 的本地检查建议：
+补充：
 
-- 单包 Node 工具仓库优先直接跑仓库统一质量入口；如果还没有统一入口，先跑 `npm run build && npm test`，避免为了省几十秒引入 planner。
-- 如果目标还不是 Git 仓库或没有锁文件，先把“是否生成并提交 `package-lock.json`、CI 是否使用 `npm ci`”列为用户确认项；不要在未确认时假设 `npm ci` 一定可用。
-- monorepo 或多包仓库再引入 planner；命中 `package.json`、锁文件、`src/**`、`tests/**`、`.github/workflows/**` 或 `tools/quality/**` 时输出 `node-tool`。
-- `pre-commit` 只处理暂存文件；`pre-push` 跑完整轻量门禁。
-- PR CI 不要使用 workflow 级 `paths-ignore`；即使无关改动也应稳定上报成功状态，内部 plan 决定是否跳过重任务。
-- 真实外部集成、依赖审计和包发布烟测放合入后或定时 workflow，成熟后再考虑升为 PR required check。
+- 目标还不是 Git 仓库或没有锁文件时，先把“是否初始化仓库、是否生成并提交 `package-lock.json`”列为用户确认项，不要假设 `npm ci`、必需检查或本地钩子可用。
+- 必需检查是否真的生效，落地后按 `../../references/github-review-and-rulesets.md` 读回，不以仓库文档为准。
 
 ## 示例
 
-共享 hook 和 workflow 模板见 `../../references/invocation-examples.md`。Node 工具侧可以按下面形态落地：
-
-```sh
-# 本地全量门禁
-npm run build
-npm run lint
-npm test
-npm pack --dry-run --json
-
-# 命令行入口冒烟
-node src/cli.js --help
-```
-
-```yaml
-jobs:
-  node-tool:
-    name: Node Tool Gates
-    if: github.event.pull_request.draft == false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22"
-          cache: npm
-      - run: npm ci
-      - run: npm run quality
-```
+共享的钩子和工作流骨架见 `../../references/invocation-examples.md`。Node 工具套用骨架时只换两处：`actions/setup-node` 的 `node-version` 用最低支持主版本并打开 `cache: npm`；门禁步骤换成 `npm ci` 和 `npm run quality`。任务名取一个稳定的名字（例如 `Node Tool Gates`），它就是规则集里的必需检查名。

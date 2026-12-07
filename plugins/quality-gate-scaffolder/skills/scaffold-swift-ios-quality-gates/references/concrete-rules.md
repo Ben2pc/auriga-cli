@@ -1,6 +1,6 @@
 # Swift iOS 具体规则参考
 
-本文件只放 Swift iOS 的具体规则。使用技能时，先用 `platform-quality-gates.md` 判断工具和触发时机；需要写入 `.swiftlint.yml`、脚本或项目 gate 时，再加载本文件。
+本文件只放 Swift iOS 的具体规则和机制落点。使用技能时，先用 `platform-quality-gates.md` 判断工具和触发时机；需要写入 `.swiftlint.yml`、`Package.swift`、检查器或契约测试时，再加载本文件。单条规则的通用落地清单（先证明拦得住、存量、等价写法、不误报、一定会运行）见 auriga-workflow 的 `rule-mechanization` 第 5 步，这里只写 iOS 侧放在哪、怎么写、怎么自测。
 
 ## 官方文档入口
 
@@ -12,14 +12,16 @@
 - swift-format 仓库：https://github.com/swiftlang/swift-format
 - swift-format 配置文档：https://github.com/swiftlang/swift-format/blob/main/Documentation/Configuration.md
 - swift-format 规则文档：https://github.com/swiftlang/swift-format/blob/main/Documentation/RuleDocumentation.md
-- Swift Package Manager 文档：https://docs.swift.org/swiftpm/documentation/packagemanagerdocs/
+- Swift Package Manager 文档：https://docs.swift.org/latest/documentation/packagemanagerdocs/
 - Xcode 构建系统文档：https://developer.apple.com/documentation/xcode/build-system
-- GitHub Actions workflow 语法：https://docs.github.com/actions/using-workflows/workflow-syntax-for-github-actions
+- GitHub Actions workflow 语法：https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
 - GitHub ruleset 可用规则：https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets
 
 ## SwiftLint 规则清单
 
 建议使用 `only_rules` 显式列白名单，不依赖 SwiftLint 默认规则集。规则按“为什么开”分组，升级 SwiftLint 时逐组 review。
+
+采纳门槛：优先选在目标仓库上零违例或能很快清零的规则；会逼出大量 `// swiftlint:disable` 的规则是负收益，不开。评估后不采纳的规则连同理由记进目标仓库的一张“有意不采纳”表，避免下次升级时重复调查。
 
 运行时安全：
 
@@ -52,8 +54,9 @@ Swift 并发：
 - `redundant_sendable`：去掉冗余 `Sendable` 标注。
 - `unhandled_throwing_task`：阻断未处理错误的 throwing task。
 
-Swift 惯用法和性能：
+Swift 惯用法、可维护性和性能：
 
+- `function_default_parameter_at_end`：带默认值的参数放在参数列表末尾，调用处省略参数时不易错位。
 - `static_over_final_class`：类型级成员用 `static`，避免历史写法回流。
 - `contains_over_filter_count`、`contains_over_filter_is_empty`、`contains_over_first_not_nil`：避免为了判断存在性做多余遍历。
 - `empty_count`、`empty_string`：使用更直接的空判断。
@@ -76,7 +79,7 @@ SwiftUI 和可访问性：
 
 ## 阈值规则
 
-建议给复杂度和长度规则同时设置 warning 和 error，避免规则只有提示没有阻断。
+lint 入口统一加 `--strict`，警告即失败，所以阈值里的 warning 才是实际的阻断线；error 只在不加 `--strict` 的调用里生效。
 
 | 规则 | warning | error | 说明 |
 | --- | --- | --- | --- |
@@ -97,68 +100,87 @@ SwiftUI 和可访问性：
 
 不要默认开启需要全程序视野的 analyzer 规则。Swift Testing 测试文件在宏展开时可能无法稳定进入 analyze，真正引用大量在测试中的代码会被误报为未使用。
 
-`unused_import.always_keep_imports` 建议只放已验证误报的模块：
+`unused_import.always_keep_imports` 只放已在干净的 iOS 编译日志上确认误报的模块，删掉它们的导入会编译失败；不要预防性地加 `SwiftUI`、`Foundation`：
 
 - `OSLog`：结构化日志插值可能让 analyzer 看不到使用。
 - `AVFoundation`：CoreMedia 符号经模块透传时可能被误判。
+- `CoreGraphics`：直接使用 `CGFloat`、`CGSize` 等类型时仍可能被判为未使用。
 
-## 自定义本地化规则
+analyzer 的构建平台、分析范围和覆盖率守卫见 `platform-quality-gates.md`。
 
-本地化是用户可见质量门禁，适合写成 SwiftLint `custom_rules`。建议只纳入生产源码，排除测试和 Debug 专用 UI。
+## SwiftLint 自定义规则
+
+能用单文件文本模式判定的约定，写成 `.swiftlint.yml` 的 `custom_rules`，`severity: error`。三个字段决定误报率，2026-12 来源仓库在用的 SwiftLint 0.65.0 都支持，其他版本先查官方文档确认：
+
+- `match_kinds`：只在指定语法类别（例如标识符）上匹配；
+- `excluded_match_kinds`：排除注释和字符串，让文档注释和日志文案里提到被禁的名字不触发；
+- `capture_group`：只把正则里的关键片段报告为违规位置。
+
+`included` 和 `excluded` 是对文件路径的正则匹配，会匹配绝对路径中的任何位置。仓库放在同名上级目录下时，未锚定的模式会把测试目录也匹配进来，所以一律写成 `(?:^|/)` 开头、`\.swift$` 结尾。
+
+### 本地化规则
+
+本地化是用户可见质量门禁，只纳入生产源码，排除测试和调试工具目标。一条示例，路径是占位：
 
 ```yaml
 custom_rules:
   localized_swiftui_literal:
     included:
-      - "CurioSeaPackage/Sources/.*\\.swift"
-      - "CurioSea/.*\\.swift"
+      - "(?:^|/)<包目录>/Sources/.*\\.swift$"
+      - "(?:^|/)<App 目标目录>/.*\\.swift$"
     excluded:
-      - "CurioSeaPackage/Tests/.*\\.swift"
-      - "CurioSeaPackage/Sources/AppComposition/CurioSeaAppFeature/Debug/.*\\.swift"
+      - "(?:^|/)<调试工具目标目录>/.*\\.swift$"
     regex: '\b(?:Text|Label|Button|Picker)\s*\(\s*"[^"]+"'
     message: "User-visible SwiftUI strings must use String(localized:defaultValue:table:bundle:)."
     severity: error
-
-  localized_view_modifier_literal:
-    included:
-      - "CurioSeaPackage/Sources/.*\\.swift"
-      - "CurioSea/.*\\.swift"
-    excluded:
-      - "CurioSeaPackage/Tests/.*\\.swift"
-      - "CurioSeaPackage/Sources/AppComposition/CurioSeaAppFeature/Debug/.*\\.swift"
-    regex: '\.(?:navigationTitle|accessibilityLabel|accessibilityHint|alert)\s*\(\s*"[^"]+"'
-    message: "User-visible modifier strings must be localized."
-    severity: error
-
-  localized_display_model_literal:
-    included:
-      - "CurioSeaPackage/Sources/.*\\.swift"
-      - "CurioSea/.*\\.swift"
-    excluded:
-      - "CurioSeaPackage/Tests/.*\\.swift"
-      - "CurioSeaPackage/Sources/AppComposition/CurioSeaAppFeature/Debug/.*\\.swift"
-    regex: '\b(?:title|subtitle|message|description|displayName|statusText|progressText|greeting)\s*(?::[^=\n]+)?=\s*"[^"]+"'
-    message: "Display model strings must be localized."
-    severity: error
-
-  localized_display_argument_literal:
-    included:
-      - "CurioSeaPackage/Sources/.*\\.swift"
-      - "CurioSea/.*\\.swift"
-    excluded:
-      - "CurioSeaPackage/Tests/.*\\.swift"
-      - "CurioSeaPackage/Sources/AppComposition/CurioSeaAppFeature/Debug/.*\\.swift"
-    regex: '\b(?:title|subtitle|message|description|displayName|statusText|progressText|greeting)\s*:\s*"[^"]+"'
-    message: "Display argument strings must be localized."
-    severity: error
 ```
 
-## 项目自定义 gate
+同组规则共用 `included` 和 `excluded`，只换正则：
 
-这些规则不适合只靠 SwiftLint 表达，建议写成 `Tools/Quality/*.swift` 并配脚本自测：
+| 规则 | 拦的写法 |
+| --- | --- |
+| `localized_swiftui_literal` | `Text`、`Label`、`Button`、`Picker` 的第一个参数是字符串字面量 |
+| `localized_view_modifier_literal` | `.navigationTitle`、`.accessibilityLabel`、`.accessibilityHint`、`.alert` 的参数是字符串字面量 |
+| `localized_display_model_literal` | 展示模型的文案属性（`title`、`subtitle`、`message`、`displayName` 等，字段名按目标仓库取）用字符串字面量赋值 |
+| `localized_display_argument_literal` | 同一组字段名作为调用参数时传字符串字面量 |
 
-- package 边界：从 `Package.swift` 或 `swift package describe --type json` 推导 target 和依赖方向，禁止手写 target 映射表。
-- 依赖解析：检查 Swift Package 依赖解析和锁文件漂移。
-- 本地化完整性：校验源码引用、`.xcstrings` key、默认值和表名一致。
-- 设计 token：禁止生产 UI 直接使用散落颜色、字体、间距常量。
-- affected dispatcher：根据 diff 输出需要跑的格式、lint、package、测试 target；命中门禁脚本或配置时回退全量。
+### 架构约定规则
+
+目标仓库指令里写明、又能按文本判定的架构约定，也落成自定义规则。下面是候选形状，默认都不开，只有目标仓库原文已有对应约定时才加：
+
+| 规则形状 | 为什么拦 |
+| --- | --- |
+| 统一日志入口之外禁用 `print`、`NSLog`、`os_log` | 日志绕过统一的级别、隐私标注和采集 |
+| `#Preview` 必须包在 `#if DEBUG` 内 | 预览代码和假数据不进正式包 |
+| 禁用 `.id(UUID())` | 每次求值都产生新身份，SwiftUI 重建视图并丢掉状态 |
+| 领域层禁用 `Date()`、`UUID()`、`.random(` | 时间和随机性要从外部注入，否则领域逻辑测不稳定 |
+| 只用 Swift Testing 的包内测试禁用 `import XCTest` | 防止两套测试框架混用 |
+| 功能层的 `accessibilityIdentifier` 不写字面量 | 标识集中定义，UI 自动化引用的名字不会散落和拼错 |
+| 直接使用具名字体，绕过设计系统的字体入口 | 字体只经设计令牌生成的入口取用 |
+
+### 自定义规则的自测
+
+自测放在门禁目录的脚本自测里：在临时目录建一个最小仓库，复制真实的 `.swiftlint.yml`，用与门禁同版本的 `swiftlint` 跑夹具。
+
+- 一组允许写法的夹具整体零命中，其中必须包含“注释和字符串里提到被禁的名字”；
+- 每条规则一个违规夹具，按规则名统计输出里的违规次数并断言（来源仓库用 `grep -c "<规则名> Violation"`），不断言行号；
+- 夹具路径要落在规则的 `included` 范围内，否则零命中只说明没扫到。
+
+## 编译器设置
+
+`Package.swift` 里定义一份 `swiftSettings`，挂到所有目标：警告即错误、Swift 6 语言模式、严格内存安全。这是成本最低的一层门禁，错误写法直接编译不过。`treatAllWarnings(as:)`、`strictMemorySafety()` 需要的最低 `swift-tools-version` 查 SwiftPM 官方文档确认。
+
+## 项目自写检查器和契约测试
+
+这些规则不适合只靠 SwiftLint 表达，写成门禁目录下的 `check-*.swift` 检查器，或 Swift Testing 契约测试，每个都配自测：
+
+| 门禁 | 拦什么 | 要点 |
+| --- | --- | --- |
+| 包边界检查器 | 目标之间的依赖方向违规、第三方 SDK 在适配层之外被导入 | 从 `swift package describe --type json` 推导目标和依赖，不手写映射表。导入识别要接受任意个 `@属性(...)`、访问级别和 `import struct`、`import func` 等种类，否则 `@preconcurrency @unsafe import <SDK>` 这类写法整行被跳过，限制就被绕过。第三方 SDK 按目录写允许表，具名例外单列；宿主应用与扩展共用的目标设零依赖约束；测试目标名与目录布局要和派发器的识别条件一致 |
+| 依赖解析检查器 | 依赖版本漂移 | 直接第三方依赖用精确版本；包内和 `.xcworkspace` 内两份 `Package.resolved` 保持同步，这是 iOS 仓库常见的漂移点 |
+| 本地化检查器 | 源码与 `.xcstrings` 不一致、翻译不完整 | 源码引用、key、默认值和表名一致；目标语言条目只接受 `needs_review` 和 `translated` 两种状态；占位符与源语言一致；复数类别完整；跨目标完全相同的条目集中到一个共享目标 |
+| 设计令牌 | 生成代码与令牌源不一致、绕过设计系统 | 有令牌生成链路时必做生成漂移检查：从令牌快照重新生成 Swift 代码并比对哈希。绕过设计系统入口的具名 API（例如具名字体）按需用自定义规则拦。颜色、间距字面量的拦截未经验证，只作可选项 |
+| 构建身份契约测试 | `project.pbxproj`、共享 scheme、测试计划、xcconfig 被改坏 | 这些文件没有现成检查器能解析，用 Swift Testing 读取它们，断言各构建配置的身份矩阵、scheme 指向的目标、正式产品与内部工具产品的链接边界。派发器把这几类文件路由到该测试目标，不退回全量 |
+| 目标目录内的指令文件 | SwiftPM 目标目录里的 `AGENTS.md`、`CLAUDE.md` 没列进该目标的 `exclude` | 用契约测试对照包清单校验。新增指令文件不改 `Package.swift`，不会命中全量哨兵，派发器要单独把目标目录内的指令文件路由到这项测试 |
+| 指令索引检查 | 指令文件引用失效、索引缺行 | 跨技术栈通用，见 `../../references/gate-levels-and-template.md` |
+| 受影响派发器 | 本地漏跑或多跑 | 根据差异输出格式、lint、包边界和测试目标任务；路由本身写自测，见 `platform-quality-gates.md` |
