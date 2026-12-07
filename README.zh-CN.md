@@ -144,7 +144,7 @@ npx -y auriga-cli install plugins --agent codex --plugin session-instructions-lo
 | claude-md-management | Claude Code / Codex | 审计和改进 AGENTS.md / CLAUDE.md |
 | playground | Claude Code / Codex | 构建交互式 HTML playground |
 | codex | Claude Code | Codex 跨模型协作 |
-| auriga-workflow | Claude Code / Codex / Cursor | Auriga 端到端工程工作流，覆盖证据优先的缺陷诊断、按风险选择验证并审慎沉淀永久测试、需求与架构澄清、增量实现、保留人工门禁的自主执行、定目标时的分档选择、按持续集成评审情况路由本地深度评审、把反复出现的错误落成机制、项目级验证技能的创建与维护、文档资产治理和 Git 生命周期约束。 |
+| auriga-workflow | Claude Code / Codex / Cursor | Auriga 端到端工程工作流，覆盖证据优先的缺陷诊断、按风险选择验证并审慎沉淀永久测试、需求与架构澄清、增量实现、保留人工门禁的自主执行、定目标时的分档选择、按持续集成评审情况路由本地深度评审、把约束性规则落成机制（含防范性规则和面向 Agent 文字的审计）并从反复出现的错误归纳规则、项目级验证技能的创建与维护、文档资产治理和 Git 生命周期约束。 |
 | quality-gate-scaffolder | Claude Code / Codex / Cursor | 为 Swift iOS、Kotlin Android、Python 后端、TypeScript 前端和 Node 工具仓库搭建技术栈专属质量门禁。 |
 | auriga-notify *(opt-in)* | Claude Code | Claude Code `Notification` 事件的 macOS 原生通知插件。支持焦点感知仅提示音、点击唤起终端、按项目分组通知，并迁移旧 `config.json` / `icon.png`。不随 `install --all` 默认安装，需要显式执行 `install plugins --plugin auriga-notify`。 |
 | session-instructions-loader | Codex | Codex-only SessionStart 插件，注入上层目录的 `AGENTS.md` 和仓库配置的额外 instruction 文件。 |
