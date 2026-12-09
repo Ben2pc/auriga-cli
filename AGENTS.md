@@ -76,7 +76,7 @@
 - `src/workflow-markers.ts` 负责受管区块 marker 协议。
 - `plugins/auriga-workflow/` 负责 workflow skills 和 git 生命周期钩子。
 - `plugins/session-instructions-loader/` 负责 Codex SessionStart 的祖先指令注入。
-- 不含 Hook 的自有插件可用 `plugins/<name>/plugin.json` 提供 Agent Plugins 1.0.0 根 `plugin.json`，标准组件只从固定的 `skills/` 与 `mcp.json` 发现。当前包含 Hook 的插件暂时不提供根 `plugin.json`，避免 Codex 选择标准入口后跳过 `hooks/hooks.json`；这些插件保留适用的 `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`、`.cursor-plugin/plugin.json` 和宿主专属 Hook 路径。要原生支持 Antigravity 的 Hook 插件另加 `.antigravity-plugin/plugin.json`（Antigravity 优先读它，Codex 不读），并在插件根目录放 Antigravity 格式的 `hooks.json`，由契约测试锁住它与 `hooks/hooks.json` 注册相同的脚本。
+- 自有插件的清单形态（根 `plugin.json`、宿主原生清单、Antigravity 清单与根 `hooks.json`）和身份同步只按 `docs/rules/agent-portability.md` 第 7 条。
 - `.codex/session-instructions-loader.json` 在这个仓库里有意设置为 `{ "ancestorLevel": 1 }`；SessionStart 不额外注入项目指令文件。
 - `.claude/` 只保留本地设置和外部 skill 的符号链接。不要在其中复制项目指令。
 - `ui/` 是独立工具链的 Web UI 子项目，规则见 `ui/AGENTS.md`；改动该目录前先读它。
@@ -106,7 +106,7 @@
 以下情况不需要提升版本：
 
 - 根目录 `AGENTS.md` 开发指令
-- `.cursor-plugin/marketplace.json` 与 `plugins/<name>/.cursor-plugin/plugin.json`（只给 Cursor 索引本仓库插件，不进 CLI 内容清单）
+- `.cursor-plugin/marketplace.json` 与 `plugins/<name>/.cursor-plugin/plugin.json`（改名前 Cursor 的市场索引与插件清单，继续保持同步；不进 CLI 内容清单）
 - `.claude/skills/<name>` 软链
 - `tests/`, `docs/`, `tsconfig*.json`, `.github/`
 - `README.md` / `README.zh-CN.md` 的纯仓库文档同步，例如 plugin payload 说明、开发协作说明、表述澄清；若只同步 plugin payload 内容，按插件自己的 manifest version 判断
@@ -139,9 +139,8 @@ npm run test:git-guards
 - 修改指令时，优先替换、合并或删除旧表述，尤其是针对旧模型的重复约束和过时补丁，避免只追加例外导致越写越多；保留有效边界，不为减字削弱契约。
 - 除非明确只限于某一语言，否则模板源编辑要同时保持两种语言一致。
 - 不要把 plugin payload 加进 `CONTENT_FILES`；plugin 的 freshness 属于 plugin marketplace 的职责。
-- 编辑自有 plugin 时，先按是否包含 `hooks/hooks.json` 选择清单形态：Hook 插件暂时只保留适用的原生清单，无 Hook 插件可提供 Agent Plugins 1.0.0 根 `plugin.json`。存在根清单时，保持它与所有适用原生清单的 `name`、`version` 一致；不要把 hooks、interface 或自定义组件路径写进标准清单的闭合顶层字段。
 - 不要把 auriga 自己负责的 workflow skills 再加回 `skills-lock.json` 或 `.agents/skills/`；它们通过 `auriga-workflow` plugin 发布。
-- 编辑 plugin 或 skill 资产时，要同时考虑会安装这些资产的宿主。当前安装面是 Claude Code、Codex、Cursor 和 Antigravity；不要把散文或工具假设写死成某一个。可移植性检查清单见 `docs/rules/agent-portability.md`。
+- 编辑 plugin 或 skill 资产时，要同时考虑会安装这些资产的宿主。当前安装面是 Claude Code、Codex、Grok Build（原 Cursor，桌面端和命令行都已改名）和 Antigravity；不要把散文或工具假设写死成某一个。可移植性检查清单见 `docs/rules/agent-portability.md`。
 - 只在注释能够解释不明显的约束或历史背景时，才写简短注释。
 
 ## 沟通
