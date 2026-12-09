@@ -52,11 +52,10 @@ process.stdin.on("data", (c) => (input += c));
 process.stdin.on("end", () => {
   let antigravity = false;
   const done = () => (antigravity ? noopPostToolUse() : exit0());
-  let inject = () => done();
   try {
     const data = JSON.parse(input);
     antigravity = isAntigravity(data);
-    inject = (message) => injectPostToolUse(data, antigravity, message);
+    const inject = (message) => injectPostToolUse(data, antigravity, message);
     const cmd = extractShellCommand(data);
     if (typeof cmd !== "string") return done();
     // Strip simple quoted runs so mentions of "gh pr create" inside
