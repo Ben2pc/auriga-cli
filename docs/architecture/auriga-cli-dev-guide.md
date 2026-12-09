@@ -43,12 +43,13 @@ tests/web-ui-e2e.test.ts — Hermetic 的端到端 harness，用于 `npx auriga-
 
 plugins/
   auriga-workflow/
-                  仓库自有的 workflow plugin（Claude Code、Codex、Cursor），
+                  仓库自有的 workflow plugin（Claude Code、Codex、Cursor、Antigravity），
                   打包了所有 auriga 自有 workflow skill 以及强制工作流
                   的 git 生命周期 hooks。
                     .claude-plugin/plugin.json  (Claude Code manifest)
                     .codex-plugin/plugin.json   (Codex manifest)
                     .cursor-plugin/plugin.json  (Cursor manifest)
+                    .antigravity-plugin/plugin.json (Antigravity manifest)
                     skills/incremental-impl/SKILL.md
                     skills/test-driven-development/SKILL.md
                     skills/spec-design/SKILL.md  (+ references/)
@@ -79,6 +80,9 @@ plugins/
                                                  共享结构；使用
                                                  ${CLAUDE_PLUGIN_ROOT}，Codex
                                                  也刻意镜像它以保证开箱兼容)
+                    hooks.json                  (Antigravity 格式的同一组钩子：
+                                                 具名分组、run_command、相对
+                                                 路径；契约测试锁住两份对齐)
                     scripts/hook-io.mjs         (宿主载荷检测、命令提取与
                                                  差异化输入输出协议)
                     scripts/repo-root.mjs       (从载荷 / 环境变量定位用户
@@ -105,7 +109,7 @@ plugins/
                   `.claude/skills/<name>` 软链——plugin 打包的 skills 由
                   marketplace 安装，再从标准固定的 `skills/` 位置发现。
   quality-gate-scaffolder/
-                  仓库自有的 quality-gate skills plugin（Claude Code、Codex、Cursor）。
+                  仓库自有的 quality-gate skills plugin（Claude Code、Codex、Cursor、Antigravity；Antigravity 直接读根 plugin.json）。
                     plugin.json                 (Agent Plugins 1.0.0 manifest)
                     .claude-plugin/plugin.json
                     .codex-plugin/plugin.json
@@ -182,7 +186,7 @@ tests/
 - **添加 auriga-cli 自有 plugin**（例如 `auriga-workflow`——skills + hooks——或 `quality-gate-scaffolder`——只有 skills）：在仓库根目录 `plugins/<name>/` 下编写。这个仓库本身就是真源。不含 Hook 的插件可提供符合 Agent Plugins 1.0.0 的根 `plugin.json`；标准清单顶层字段闭合，可移植组件只从固定的 `skills/` 与 `mcp.json` 发现，缺少组件位置合法。包含 Hook 的插件暂时不提供根 `plugin.json`，避免 Codex 选择标准入口后跳过 `hooks/hooks.json`；Claude Code 目标插件保留 `.claude-plugin/plugin.json`，Codex 目标插件保留 `.codex-plugin/plugin.json`，Cursor 目标插件保留 `.cursor-plugin/plugin.json`。可选 hook scripts（宿主 Hook 示例见 `plugins/auriga-workflow/`），可选 `skills/<skill-name>/SKILL.md`（可加 `references/`）。**`plugins/<name>/` 里的所有内容都会发给用户**——开发专用资源（tests、generators）要放在仓库根目录的 `tests/`。然后按目标运行时注册 marketplace：Claude Code 使用 `.claude-plugin/marketplace.json`（`"source": "./plugins/<name>"`），Codex 使用 `.agents/plugins/marketplace.json`，Cursor 使用 `.cursor-plugin/marketplace.json`（`metadata.pluginRoot` 为 `plugins`，`source` 为裸插件名），并在 `plugins/<name>/.cursor-plugin/plugin.json` 放一份 Cursor 原生清单。`extra_plugin_configs.json` 只用于像 `defaultOn` 这样的策略覆盖，不作为本地 plugin 的真源。用户通过 `npx auriga-cli` → Plugins 安装。
   - **旧独立技能不自动迁移**：plugin 安装路径不得扫描、改写或删除 `.claude/skills`、`.agents/skills` 和 skills 锁文件。团队成员确认插件技能生效后，通过 `npx skills remove <skill-name>` 或人工清理旧副本；内部小团队用直接通知协调，不在安装器中维护跨运行时、跨作用域的自动迁移状态机。
   - **双 Agent 版本（Claude Code + Codex）**：Codex 的 hook system 与 Claude Code 兼容 schema（`hooks.<Event>[].matcher + hooks[]` 结构，`${CLAUDE_PLUGIN_ROOT}` 也被 Codex 刻意镜像，以便开箱兼容，stdin/stdout 合同一致）。要把 plugin 同时注册到两个 marketplace：Claude Code 用 `.claude-plugin/marketplace.json`，Codex 用 `.agents/plugins/marketplace.json`。另外再加一份 `.codex-plugin/plugin.json`，写入 Codex 特有的更丰富 schema（`version`、`homepage`、`repository`、`license`、`keywords`、带 `displayName` / `category` / etc. 的 `interface` block）；`.claude-plugin/plugin.json` 保持最小，但也要镜像 `version`，方便升级比较器使用。`hooks/hooks.json` 内容相同，`scripts` 相同，README 也相同——canonical 示例见 `plugins/auriga-workflow/`。Codex 支持 hook `additionalContext`；block path（`exit 2 + stderr`，或 `permissionDecision: "deny"`）的行为完全一样。壳命令匹配器写成 `Bash|Shell|PowerShell|run_terminal_command`，写文件匹配器列出各宿主的文件修改工具名。命令是否匹配由 script 自己判断，不要再靠宿主专属的 `if` 或脚本内 `tool_name` 白名单做第二道门禁；各宿主（Cursor、Grok Build、Antigravity 等）的载荷字段映射与输出协议差异见 `plugins/auriga-workflow/README.md`。
-  - **清单身份同步**：同一插件的所有适用原生清单必须保持 `name`、`version` 一致；存在根 `plugin.json` 时，它也必须与原生清单一致。根清单只表达 Agent Plugins 1.0.0 的可移植身份；`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` 与 `.cursor-plugin/plugin.json` 继续承载宿主专属字段。
+  - **清单身份同步**：同一插件的所有适用原生清单必须保持 `name`、`version` 一致；存在根 `plugin.json` 时，它也必须与原生清单一致。根清单只表达 Agent Plugins 1.0.0 的可移植身份；`.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`、`.cursor-plugin/plugin.json` 与 `.antigravity-plugin/plugin.json` 继续承载宿主专属字段。
 - **添加 external-marketplace plugin**（由其他 GitHub repo 维护，而本 CLI 只是注册）：本仓库里不维护 plugin 源码——plugin 仍在上游，我们只把它注册到 `extra_plugin_configs.json`。对 Claude Code，要设置 `claude.package`，如果 marketplace 还没被知晓，再设置 `claude.marketplace`。对 Codex，要设置 `codex.marketplace`；auriga-cli 会先跑 `codex plugin marketplace add https://github.com/<source>.git`，再用 `codex plugin add <plugin>@<marketplace>` 安装。`marketplace.{name, source}` 的结构通过 `src/marketplace.ts` 里的 `validateMarketplaceField` 复用。**构建时不要去抓 upstream manifest**——对 external entries，`src/build/generate-catalog.ts` 直接使用 extra config 里的 description，因为上游的 Codex manifest 可能不存在，或者可能由下游 CLI 解析。
 - **plugin-bundled hooks**：通过 `plugins/<name>/hooks/hooks.json` 注册 hooks，并使用 `command: "${CLAUDE_PLUGIN_ROOT}/..."`。这个替换在 `claude -p` 和交互模式下都稳定生效（已实测）。通过 `SKILL.md` frontmatter 的 `hooks:` 字段也能注册 hook，但 `${CLAUDE_SKILL_DIR}` 目前**不会**在 hook command 字符串里展开（这是 Claude Code bug），而且 Claude Code 下这类 hook 的 cwd 是项目根目录，不是 skill 目录，所以文档里的 `./scripts/...` 示例也会失败。Cursor 与 Antigravity 的**插件**钩子进程目录是插件缓存，不是用户仓库；依赖 git / 项目文件的脚本要由 `plugins/auriga-workflow/scripts/repo-root.mjs` 从载荷或环境变量定位仓库，各宿主的输入输出协议适配由 `scripts/hook-io.mjs` 统一处理（详见 `plugins/auriga-workflow/README.md`）。需要 hook 时的 workaround 是：把 skill 打包进 plugin，再把 hook 提到 plugin 根目录（canonical dual-Agent 示例见 `plugins/auriga-workflow/`）。不要为了新 hooks 重新引入根目录的 `.claude/hooks/hooks.json`；未来的 hooks 应该跟着 plugins 一起分发。
 - **Plugin 配置**：`.claude-plugin/marketplace.json`、`.agents/plugins/marketplace.json` 和 `.cursor-plugin/marketplace.json` 定义本地 plugin surface。`extra_plugin_configs.json` 定义 external plugins 和本地默认策略覆盖。

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "auriga-workflow",
+  "displayName": "Auriga Workflow",
+  "version": "4.7.0",
+  "description": "Auriga's end-to-end engineering workflow: clarification, diagnosis, implementation, maintenance, review, and Git lifecycle guardrails.",
+  "author": {
+    "name": "Ben2pc",
+    "url": "https://github.com/Ben2pc"
+  },
+  "homepage": "https://github.com/Ben2pc/auriga-cli/tree/main/plugins/auriga-workflow",
+  "repository": "https://github.com/Ben2pc/auriga-cli",
+  "license": "MIT",
+  "keywords": ["workflow", "skills", "review", "git", "pull-request", "guardrails"]
+}

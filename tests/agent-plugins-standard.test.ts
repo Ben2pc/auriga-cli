@@ -5,10 +5,13 @@ import { describe, test } from "node:test";
 
 const repoRoot = path.resolve(new URL(".", import.meta.url).pathname, "..", "..");
 const schemaUri = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
+const antigravityManifestPath = ".antigravity-plugin/plugin.json";
+const antigravitySchemaUri = "https://antigravity.google/schemas/v1/plugin.json";
 const nativeManifestPaths = [
   ".claude-plugin/plugin.json",
   ".codex-plugin/plugin.json",
   ".cursor-plugin/plugin.json",
+  antigravityManifestPath,
 ] as const;
 
 const localizedNativeDescriptions: Record<string, string> = {
@@ -23,12 +26,13 @@ type JsonObject = Record<string, unknown>;
 const plugins = [
   {
     name: "auriga-workflow",
-    version: "4.6.0",
+    version: "4.7.0",
     hasHooks: true,
     nativeManifests: [
       ".claude-plugin/plugin.json",
       ".codex-plugin/plugin.json",
       ".cursor-plugin/plugin.json",
+      antigravityManifestPath,
     ],
     skills: [
       "ambition",
@@ -208,7 +212,10 @@ describe("Agent Plugins 1.0.0 package contract", () => {
         assert.equal(nativeManifest.name, plugin.name);
         assert.equal(nativeManifest.version, plugin.version);
 
-        if (plugin.hasHooks && nativePath !== ".claude-plugin/plugin.json") {
+        if (nativePath === antigravityManifestPath) {
+          // Antigravity reads Hooks only from the root hooks.json; its manifest schema has no hooks field.
+          assert.equal(nativeManifest.hooks, undefined);
+        } else if (plugin.hasHooks && nativePath !== ".claude-plugin/plugin.json") {
           assert.equal(
             nativeManifest.hooks,
             "./hooks/hooks.json",
@@ -340,6 +347,74 @@ describe("Agent Plugins 1.0.0 package contract", () => {
         cursorManifest.skills,
         "./skills/",
         `${plugin.name} Cursor manifest must declare the skills container for marketplace indexing`,
+      );
+    }
+  });
+
+  test("Antigravity manifests follow its schema and the root hooks.json mirrors hooks/hooks.json", () => {
+    const allowedFields = new Set([
+      "$schema", "name", "displayName", "description", "version", "disabled", "logo",
+      "suggestedPrompts", "skills", "author", "homepage", "repository", "license",
+      "keywords", "extensions",
+    ]);
+    // Each Claude Code shell or file-edit matcher must map to the Antigravity tool names below.
+    const antigravityMatchers: Record<string, string> = {
+      shell: "run_command",
+      edit: "write_file|edit_file",
+    };
+
+    type HookEntry = { matcher?: string; hooks: Array<{ command: string; timeout?: number }> };
+    const scriptOf = (command: string): string => {
+      const match = command.match(/scripts\/([\w-]+\.mjs)/);
+      assert.ok(match, `Hook command must run a bundled script: ${command}`);
+      return match[1];
+    };
+    const kindOf = (matcher: string): string => (/Bash|run_command/.test(matcher) ? "shell" : "edit");
+    const registrations = (events: Record<string, HookEntry[]>): string[] =>
+      Object.entries(events)
+        .flatMap(([event, entries]) =>
+          entries.flatMap((entry) =>
+            entry.hooks.map(
+              (hook) => `${event} ${kindOf(entry.matcher ?? "")} ${scriptOf(hook.command)} ${hook.timeout}`,
+            ),
+          ),
+        )
+        .sort();
+
+    for (const plugin of plugins) {
+      if (!(plugin.nativeManifests as readonly string[]).includes(antigravityManifestPath)) continue;
+      const label = `${plugin.name}/${antigravityManifestPath}`;
+      const manifest = readJson(`plugins/${plugin.name}/${antigravityManifestPath}`);
+      assert.equal(manifest.$schema, antigravitySchemaUri, `${label} must target the Antigravity schema`);
+      assert.deepEqual(
+        Object.keys(manifest).filter((field) => !allowedFields.has(field)),
+        [],
+        `${label} contains fields outside the Antigravity manifest schema`,
+      );
+      assert.match(manifest.name as string, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${label}.name must be kebab-case`);
+
+      if (!plugin.hasHooks) continue;
+      const claudeHooks = readJson(`plugins/${plugin.name}/hooks/hooks.json`).hooks as Record<string, HookEntry[]>;
+      const antigravityGroups = readJson(`plugins/${plugin.name}/hooks.json`) as Record<string, Record<string, HookEntry[]>>;
+      assert.deepEqual(Object.keys(antigravityGroups), [plugin.name], `${plugin.name}/hooks.json must hold one named group`);
+      const antigravityHooks = antigravityGroups[plugin.name];
+
+      for (const entries of Object.values(antigravityHooks)) {
+        for (const entry of entries) {
+          assert.ok(
+            Object.values(antigravityMatchers).includes(entry.matcher ?? ""),
+            `${plugin.name}/hooks.json uses an unexpected matcher ${entry.matcher}`,
+          );
+          for (const hook of entry.hooks) {
+            // Antigravity runs plugin Hooks from the plugin root and does not expand CLAUDE_PLUGIN_ROOT.
+            assert.match(hook.command, /^node \.\/scripts\/[\w-]+\.mjs$/, `${plugin.name}/hooks.json command must be relative`);
+          }
+        }
+      }
+      assert.deepEqual(
+        registrations(antigravityHooks),
+        registrations(claudeHooks),
+        `${plugin.name}/hooks.json must register the same scripts, events, and timeouts as hooks/hooks.json`,
       );
     }
   });

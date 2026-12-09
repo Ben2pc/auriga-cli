@@ -1,0 +1,27 @@
+{
+  "auriga-workflow": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          { "type": "command", "command": "node ./scripts/pr-ready-guard.mjs", "timeout": 30 },
+          { "type": "command", "command": "node ./scripts/pr-merge-guard.mjs", "timeout": 30 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          { "type": "command", "command": "node ./scripts/pr-create-guard.mjs", "timeout": 30 }
+        ]
+      },
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          { "type": "command", "command": "node ./scripts/commit-reminder.mjs", "timeout": 15 }
+        ]
+      }
+    ]
+  }
+}

@@ -296,36 +296,70 @@ function check(name, condition, info = "") {
   );
 }
 
-// Case 6f: Antigravity PostToolUse payload → returns {} and exits 0 without touching repo state
+// Case 6f: Antigravity PostToolUse → appends the reminder to the tool
+// result via overwriteResult, keeping the original result first.
+function antigravityPayload(repo, result) {
+  return {
+    hookEventName: "PostToolUse",
+    conversationId: "conv-test",
+    cwd: repo,
+    workspacePaths: [repo],
+    toolCall: {
+      id: "call_1",
+      name: "write_file",
+      args: { Path: path.join(repo, "big.txt"), Content: "x" },
+    },
+    ...(result === undefined ? {} : { result }),
+    error: "",
+    artifactDirectoryPath: "/tmp/artifacts",
+  };
+}
 {
   const repo = setupRepo();
   writeFile(repo, "big.txt", 500);
   spawnSync("git", ["add", "."], { cwd: repo });
-  const cache = makePluginCache();
-  const r = run(
-    {
-      hookEventName: "PostToolUse",
-      conversationId: "conv-test",
-      cwd: repo,
-      workspacePaths: [repo],
-      toolCall: {
-        id: "call_1",
-        name: "write_to_file",
-        args: { TargetFile: path.join(repo, "big.txt") },
-      },
-      artifactDirectoryPath: "/tmp/artifacts",
-    },
-    cache,
-  );
+  const r = run(antigravityPayload(repo, "Created file."), makePluginCache());
+  let parsed = null;
+  try { parsed = JSON.parse(r.stdout); } catch {}
   check(
-    "Antigravity PostToolUse returns empty JSON object",
-    r.status === 0 && r.stdout === "{}\n",
+    "Antigravity PostToolUse appends reminder via overwriteResult",
+    r.status === 0 &&
+      typeof parsed?.overwriteResult === "string" &&
+      parsed.overwriteResult.startsWith("Created file.\n\n[commit-reminder]") &&
+      parsed.overwriteResult.includes("500"),
     `status=${r.status} stdout=${JSON.stringify(r.stdout)}`,
   );
   check(
-    "Antigravity PostToolUse does not write cooldown state",
-    !existsSync(statePath(repo)),
+    "Antigravity PostToolUse writes cooldown state after reminding",
+    existsSync(statePath(repo)),
     `repoState=${existsSync(statePath(repo))}`,
+  );
+}
+
+// Case 6g: Antigravity payload without `result` → {} so the tool output is
+// never overwritten with the reminder alone.
+{
+  const repo = setupRepo();
+  writeFile(repo, "big.txt", 500);
+  spawnSync("git", ["add", "."], { cwd: repo });
+  const r = run(antigravityPayload(repo, undefined), makePluginCache());
+  check(
+    "Antigravity PostToolUse without result returns empty JSON object",
+    r.status === 0 && r.stdout === "{}\n",
+    `status=${r.status} stdout=${JSON.stringify(r.stdout)}`,
+  );
+}
+
+// Case 6h: Antigravity below threshold → {} (not empty stdout).
+{
+  const repo = setupRepo();
+  writeFile(repo, "small.txt", 3);
+  spawnSync("git", ["add", "."], { cwd: repo });
+  const r = run(antigravityPayload(repo, "Created file."), makePluginCache());
+  check(
+    "Antigravity PostToolUse below threshold returns empty JSON object",
+    r.status === 0 && r.stdout === "{}\n",
+    `status=${r.status} stdout=${JSON.stringify(r.stdout)}`,
   );
 }
 

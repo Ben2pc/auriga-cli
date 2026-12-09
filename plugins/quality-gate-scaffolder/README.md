@@ -17,3 +17,9 @@
 3. 调用时机：检查在什么时候运行，例如 git hook、GitHub Actions、分支 ruleset 和阻塞式审查线程。
 
 技能在写入目标仓库文件或修改远端 GitHub 设置前，必须先向用户展示方案并拿到明确确认。
+
+Antigravity 从 GitHub 链接安装，升级时重新执行同一条命令：
+
+```bash
+agy plugin install https://github.com/Ben2pc/auriga-cli/tree/main/plugins/quality-gate-scaffolder
+```
