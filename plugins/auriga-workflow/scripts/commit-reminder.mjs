@@ -21,7 +21,12 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { injectPostToolUse, isAntigravity, noopPostToolUse } from "./hook-io.mjs";
+import {
+  canInjectPostToolUse,
+  injectPostToolUse,
+  isAntigravity,
+  noopPostToolUse,
+} from "./hook-io.mjs";
 import { resolveRepoRoot } from "./repo-root.mjs";
 
 const LINE_THRESHOLD = 200;
@@ -45,6 +50,9 @@ process.stdin.on("end", () => {
   try {
     const data = JSON.parse(input);
     antigravity = isAntigravity(data);
+    // Check deliverability before any state write, so an undeliverable
+    // reminder does not start the cooldown and swallow the next one.
+    if (!canInjectPostToolUse(data, antigravity)) return done();
     const repoRoot = resolveRepoRoot(data);
 
     const gitDir = resolveGitDir(repoRoot);

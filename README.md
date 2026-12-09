@@ -128,7 +128,7 @@ Of the four plugins maintained in this repository, `quality-gate-scaffolder` exp
 
 Cursor indexes this repository through `.cursor-plugin/marketplace.json`, which currently lists `auriga-workflow` and `quality-gate-scaffolder`. Personal users add the GitHub repo with `cursor-agent plugin marketplace add https://github.com/Ben2pc/auriga-cli`, then install the listed plugins. Team or Enterprise plans can also add the same repo as a team marketplace from the Cursor dashboard.
 
-Antigravity has no third-party marketplace: it installs plugins from its own official and partner marketplaces, a GitHub link, or a local directory. Install or upgrade `auriga-workflow` and `quality-gate-scaffolder` by running the same command again:
+Antigravity has no third-party marketplace: it installs plugins from its own official and partner marketplaces, a GitHub link, or a local directory. Install `auriga-workflow` and `quality-gate-scaffolder` with the commands below; run the same command again to upgrade:
 
 ```bash
 agy plugin install https://github.com/Ben2pc/auriga-cli/tree/main/plugins/auriga-workflow

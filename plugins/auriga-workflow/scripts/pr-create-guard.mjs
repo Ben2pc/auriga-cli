@@ -67,6 +67,11 @@ process.stdin.on("end", () => {
     // created, so there's nothing to snapshot.
     const result = toolResult(data);
     if (looksLikeFailure(result)) return done();
+    // Antigravity: a command moved to the background reports no exit code
+    // yet, so the PR may not exist; only a finished, successful run counts.
+    if (antigravity && !/^Command exited with code 0\b/.test(data.result ?? "")) {
+      return done();
+    }
 
     const prRef = extractPRRef(result);
     if (!prRef) {
@@ -101,13 +106,9 @@ function looksLikeFailure(resp) {
   if (resp.isError === true) return true;
   if (typeof resp.exit_code === "number" && resp.exit_code !== 0) return true;
   if (typeof resp.exitCode === "number" && resp.exitCode !== 0) return true;
-  // Antigravity: `error` is non-empty on failure, and run_command's result
-  // starts with "Command exited with code N."
+  // Antigravity: `error` is non-empty on failure. Its exit code is checked
+  // by the caller, which also rejects results that have no exit code yet.
   if (typeof resp.error === "string" && resp.error.trim() !== "") return true;
-  const exited = typeof resp.stdout === "string"
-    ? resp.stdout.match(/^Command exited with code (\d+)/)
-    : null;
-  if (exited && exited[1] !== "0") return true;
   return false;
 }
 

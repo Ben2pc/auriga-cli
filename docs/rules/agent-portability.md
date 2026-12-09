@@ -1,6 +1,6 @@
 # Agent 可移植性 —— 编写技能与插件的约定
 
-auriga-cli 的技能和插件要服务使用**不同编码 Agent** 的同事。当前会安装这些资产的宿主是 Claude Code、Codex 和 Cursor；散文里仍不要枚举宿主。`auriga-workflow` 与 `quality-gate-scaffolder` 会进入上述三个市场；`auriga-notify` 只给 Claude Code，`session-instructions-loader` 只给 Codex。任何"默认 Agent 就是 Claude"的散文或工具假设,都会让其他运行时的同事踩坑。
+auriga-cli 的技能和插件要服务使用**不同编码 Agent** 的同事。当前会安装这些资产的宿主是 Claude Code、Codex、Cursor 和 Antigravity；散文里仍不要枚举宿主。`auriga-workflow` 与 `quality-gate-scaffolder` 会进入上述全部安装面（Antigravity 没有第三方市场，从 GitHub 链接安装）；`auriga-notify` 只给 Claude Code，`session-instructions-loader` 只给 Codex。任何"默认 Agent 就是 Claude"的散文或工具假设,都会让其他运行时的同事踩坑。
 
 编辑 `plugins/<name>/` 下任何内容(`SKILL.md`、`references/`、`README.md`、审查者文件)时,遵守下列约定。
 
@@ -18,7 +18,7 @@ auriga-cli 的技能和插件要服务使用**不同编码 Agent** 的同事。�
 
 6. **散文里不枚举 Agent。** "粘回 Claude / Codex" 会随第三个 Agent 的出现而过期 —— 写 "the Agent"。
 
-7. **Agent Plugins 1.0.0 的可移植核心与宿主能力分层维护。** 不含 Hook 的 auriga-cli 自有插件可在插件根目录提供根 `plugin.json`，并遵守闭合顶层字段；标准组件只从固定的 `skills/` 与 `mcp.json` 发现，缺少任一位置都是合法状态。包含 Hook 的插件暂时不提供根 `plugin.json`，避免 Codex 选择标准入口后跳过 `hooks/hooks.json`；`interface`、Hook 路径等宿主专属字段继续放在适用的 `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`、`.cursor-plugin/plugin.json` 中；Antigravity 用 `.antigravity-plugin/plugin.json` 和插件根目录的 `hooks.json`，不能用根 `plugin.json` 代替。存在标准清单时，宿主字段不能复制到其顶层，也不能把标准包身份误写成跨宿主行为支持。
+7. **Agent Plugins 1.0.0 的可移植核心与宿主能力分层维护。** 不含 Hook 的 auriga-cli 自有插件可在插件根目录提供根 `plugin.json`，并遵守闭合顶层字段；标准组件只从固定的 `skills/` 与 `mcp.json` 发现，缺少任一位置都是合法状态。包含 Hook 的插件暂时不提供根 `plugin.json`，避免 Codex 选择标准入口后跳过 `hooks/hooks.json`；`interface`、Hook 路径等宿主专属字段继续放在适用的 `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json`、`.cursor-plugin/plugin.json` 中；包含 Hook 的插件要支持 Antigravity 时，用 `.antigravity-plugin/plugin.json` 和插件根目录的 `hooks.json`，不能为此补根 `plugin.json`（无 Hook 插件由 Antigravity 直接读根 `plugin.json`）。将来若给 Hook 插件补标准根清单，先处理根 `hooks.json` 与 Agent Plugins 1.1.0 可移植 `hooks.json` 位置相同的冲突。存在标准清单时，宿主字段不能复制到其顶层，也不能把标准包身份误写成跨宿主行为支持。
 
 ## 合理例外
 

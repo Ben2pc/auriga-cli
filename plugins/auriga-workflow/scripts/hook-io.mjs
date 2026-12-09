@@ -79,11 +79,18 @@ export function injectPreToolUse(antigravity, message) {
   process.exitCode = 0;
 }
 
+// Antigravity can only carry PostToolUse context by rewriting the tool
+// output. Skip when the original `result` is missing (the rewrite would
+// erase the output) or the tool failed (the note would bury the error).
+export function canInjectPostToolUse(data, antigravity) {
+  if (!antigravity) return true;
+  if (typeof data?.result !== "string") return false;
+  return !(typeof data?.error === "string" && data.error.trim() !== "");
+}
+
 export function injectPostToolUse(data, antigravity, message) {
   if (antigravity) {
-    // Without the original output, overwriting would erase what the
-    // model sees, so stay silent when `result` is missing.
-    if (typeof data?.result !== "string") return noopPostToolUse();
+    if (!canInjectPostToolUse(data, antigravity)) return noopPostToolUse();
     process.stdout.write(
       JSON.stringify({ overwriteResult: `${data.result}\n\n${message}` }) + "\n",
     );

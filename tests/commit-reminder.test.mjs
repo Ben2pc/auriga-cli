@@ -337,7 +337,8 @@ function antigravityPayload(repo, result) {
 }
 
 // Case 6g: Antigravity payload without `result` → {} so the tool output is
-// never overwritten with the reminder alone.
+// never overwritten with the reminder alone, and the cooldown is not
+// started, so the next deliverable payload still gets the reminder.
 {
   const repo = setupRepo();
   writeFile(repo, "big.txt", 500);
@@ -347,6 +348,39 @@ function antigravityPayload(repo, result) {
     "Antigravity PostToolUse without result returns empty JSON object",
     r.status === 0 && r.stdout === "{}\n",
     `status=${r.status} stdout=${JSON.stringify(r.stdout)}`,
+  );
+  check(
+    "Antigravity PostToolUse without result does not start the cooldown",
+    !existsSync(statePath(repo)),
+    `repoState=${existsSync(statePath(repo))}`,
+  );
+  const next = run(antigravityPayload(repo, "Created file."), makePluginCache());
+  check(
+    "Antigravity reminder is delivered on the next payload with result",
+    next.stdout.includes("[commit-reminder]"),
+    `stdout=${JSON.stringify(next.stdout)}`,
+  );
+}
+
+// Case 6g2: Antigravity failed edit (non-empty error) → {} so the error the
+// model sees is not buried under a reminder; cooldown not started.
+{
+  const repo = setupRepo();
+  writeFile(repo, "big.txt", 500);
+  spawnSync("git", ["add", "."], { cwd: repo });
+  const r = run(
+    { ...antigravityPayload(repo, ""), error: "target content not found in file" },
+    makePluginCache(),
+  );
+  check(
+    "Antigravity PostToolUse with tool error returns empty JSON object",
+    r.status === 0 && r.stdout === "{}\n",
+    `status=${r.status} stdout=${JSON.stringify(r.stdout)}`,
+  );
+  check(
+    "Antigravity PostToolUse with tool error does not start the cooldown",
+    !existsSync(statePath(repo)),
+    `repoState=${existsSync(statePath(repo))}`,
   );
 }
 

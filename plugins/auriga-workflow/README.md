@@ -44,7 +44,9 @@ travel together so they share one distribution model and one install step.
   reference files (checklist + Detection table + Output contract). The main
   agent reads only the YAML frontmatter for orchestration and hands the file's
   absolute path to the reviewer subagent, which reads the body itself.
-- `hooks/hooks.json` — hook registry, `command` paths use `${CLAUDE_PLUGIN_ROOT}`.
+- `hooks/hooks.json` — hook registry read by Claude Code, Codex, Cursor, and Grok Build; `command` paths use `${CLAUDE_PLUGIN_ROOT}`.
+- `hooks.json` — the same hooks in Antigravity's format (named group, Antigravity tool names, paths relative to the plugin root); a contract test keeps it aligned with `hooks/hooks.json`.
+- `.antigravity-plugin/plugin.json` — Antigravity manifest; Codex does not read it, so it does not shadow `hooks/hooks.json`.
 - `scripts/*.mjs` — the four hook scripts plus shared `repo-root.mjs`, `hook-io.mjs` and `gh-pr-args.mjs`.
 
 ## Install

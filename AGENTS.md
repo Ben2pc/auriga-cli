@@ -141,7 +141,7 @@ npm run test:git-guards
 - 不要把 plugin payload 加进 `CONTENT_FILES`；plugin 的 freshness 属于 plugin marketplace 的职责。
 - 编辑自有 plugin 时，先按是否包含 `hooks/hooks.json` 选择清单形态：Hook 插件暂时只保留适用的原生清单，无 Hook 插件可提供 Agent Plugins 1.0.0 根 `plugin.json`。存在根清单时，保持它与所有适用原生清单的 `name`、`version` 一致；不要把 hooks、interface 或自定义组件路径写进标准清单的闭合顶层字段。
 - 不要把 auriga 自己负责的 workflow skills 再加回 `skills-lock.json` 或 `.agents/skills/`；它们通过 `auriga-workflow` plugin 发布。
-- 编辑 plugin 或 skill 资产时，要同时考虑会安装这些资产的宿主。当前安装面是 Claude Code、Codex 和 Cursor；不要把散文或工具假设写死成某一个。可移植性检查清单见 `docs/rules/agent-portability.md`。
+- 编辑 plugin 或 skill 资产时，要同时考虑会安装这些资产的宿主。当前安装面是 Claude Code、Codex、Cursor 和 Antigravity；不要把散文或工具假设写死成某一个。可移植性检查清单见 `docs/rules/agent-portability.md`。
 - 只在注释能够解释不明显的约束或历史背景时，才写简短注释。
 
 ## 沟通

@@ -245,7 +245,7 @@ const cases = [
     expect: { status: 0, stdoutEq: "{}\n" },
   },
   {
-    name: "Antigravity failed gh pr create (error + non-zero exit) returns empty JSON object",
+    name: "Antigravity gh pr create with non-empty error returns empty JSON object",
     payload: {
       hookEventName: "PostToolUse",
       conversationId: "conv-test",
@@ -254,8 +254,38 @@ const cases = [
         name: "run_command",
         args: { CommandLine: 'gh pr create --title foo --body "x"' },
       },
+      result: "Command exited with code 0.\n\nCommand output:\nhttps://github.com/o/r/pull/9\n",
+      error: "tool call failed",
+    },
+    expect: { status: 0, stdoutEq: "{}\n" },
+  },
+  {
+    name: "Antigravity gh pr create with non-zero exit and empty error returns empty JSON object",
+    payload: {
+      hookEventName: "PostToolUse",
+      conversationId: "conv-test",
+      toolCall: {
+        id: "call_3b",
+        name: "run_command",
+        args: { CommandLine: 'gh pr create --title foo --body "x"' },
+      },
       result: "Command exited with code 1.\n\nCommand output:\nauth failed https://github.com/o/r/pull/9\n",
-      error: "exit status 1",
+      error: "",
+    },
+    expect: { status: 0, stdoutEq: "{}\n" },
+  },
+  {
+    name: "Antigravity gh pr create still running in the background returns empty JSON object",
+    payload: {
+      hookEventName: "PostToolUse",
+      conversationId: "conv-test",
+      toolCall: {
+        id: "call_3c",
+        name: "run_command",
+        args: { CommandLine: 'gh pr create --title foo --body "x"' },
+      },
+      result: "Command is running in the background with ID task-1.\n\nOutput so far:\nCreating pull request for x into main\n",
+      error: "",
     },
     expect: { status: 0, stdoutEq: "{}\n" },
   },
