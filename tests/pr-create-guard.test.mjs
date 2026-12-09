@@ -216,7 +216,7 @@ const cases = [
     expect: { status: 0, stdoutEq: "" },
   },
   {
-    name: "Antigravity PostToolUse returns empty JSON object",
+    name: "Antigravity PostToolUse without result returns empty JSON object",
     payload: {
       hookEventName: "PostToolUse",
       conversationId: "conv-test",
@@ -231,7 +231,7 @@ const cases = [
     expect: { status: 0, stdoutEq: "{}\n" },
   },
   {
-    name: "Antigravity PostToolUse detected via common fields returns empty JSON object",
+    name: "Antigravity PostToolUse detected via common fields without result returns empty JSON object",
     payload: {
       hookEventName: "PostToolUse",
       conversationId: "conv-test",
@@ -241,6 +241,62 @@ const cases = [
         name: "run_command",
         args: { CommandLine: 'gh pr create --title foo --body "x"' },
       },
+    },
+    expect: { status: 0, stdoutEq: "{}\n" },
+  },
+  {
+    name: "Antigravity gh pr create with non-empty error returns empty JSON object",
+    payload: {
+      hookEventName: "PostToolUse",
+      conversationId: "conv-test",
+      toolCall: {
+        id: "call_3",
+        name: "run_command",
+        args: { CommandLine: 'gh pr create --title foo --body "x"' },
+      },
+      result: "Command exited with code 0.\n\nCommand output:\nhttps://github.com/o/r/pull/9\n",
+      error: "tool call failed",
+    },
+    expect: { status: 0, stdoutEq: "{}\n" },
+  },
+  {
+    name: "Antigravity gh pr create with non-zero exit and empty error returns empty JSON object",
+    payload: {
+      hookEventName: "PostToolUse",
+      conversationId: "conv-test",
+      toolCall: {
+        id: "call_3b",
+        name: "run_command",
+        args: { CommandLine: 'gh pr create --title foo --body "x"' },
+      },
+      result: "Command exited with code 1.\n\nCommand output:\nauth failed https://github.com/o/r/pull/9\n",
+      error: "",
+    },
+    expect: { status: 0, stdoutEq: "{}\n" },
+  },
+  {
+    name: "Antigravity gh pr create still running in the background returns empty JSON object",
+    payload: {
+      hookEventName: "PostToolUse",
+      conversationId: "conv-test",
+      toolCall: {
+        id: "call_3c",
+        name: "run_command",
+        args: { CommandLine: 'gh pr create --title foo --body "x"' },
+      },
+      result: "Command is running in the background with ID task-1.\n\nOutput so far:\nCreating pull request for x into main\n",
+      error: "",
+    },
+    expect: { status: 0, stdoutEq: "{}\n" },
+  },
+  {
+    name: "Antigravity non-gh command returns empty JSON object",
+    payload: {
+      hookEventName: "PostToolUse",
+      conversationId: "conv-test",
+      toolCall: { id: "call_4", name: "run_command", args: { CommandLine: "git status" } },
+      result: "Command exited with code 0.\n\nCommand output:\nclean\n",
+      error: "",
     },
     expect: { status: 0, stdoutEq: "{}\n" },
   },
@@ -470,6 +526,46 @@ for (const c of ccCases) {
     );
     for (const ch of checks)
       console.error(`      ${ch.ok ? "ok  " : "fail"}  ${ch.msg}`);
+  }
+}
+
+// Antigravity: the PR URL comes from the `result` string, and the snapshot is
+// appended to that result via overwriteResult.
+{
+  const fake = makeFakeGh("## Summary\n\n- [x] done\n", "feat: antigravity snapshot");
+  cleanupFakeGhDirs.push(fake.dir);
+  const original =
+    "Command exited with code 0.\n\nCommand output:\nhttps://github.com/o/r/pull/4242\r\n";
+  const r = run(
+    {
+      hookEventName: "PostToolUse",
+      conversationId: "conv-test",
+      toolCall: {
+        id: "call_5",
+        name: "run_command",
+        args: { CommandLine: 'gh pr create --title "feat: x" --body "y"' },
+      },
+      result: original,
+      error: "",
+    },
+    { env: fake.env },
+  );
+  let parsed = null;
+  try { parsed = JSON.parse(r.stdout); } catch {}
+  const out = parsed?.overwriteResult ?? "";
+  if (
+    r.status === 0 &&
+    out.startsWith(original) &&
+    out.includes("[pr-create-guard] PR https://github.com/o/r/pull/4242 body snapshot") &&
+    out.includes("TODO checkboxes: 0 unchecked, 1 checked")
+  ) {
+    passed++;
+    console.log("  ✓ Antigravity result URL + fake gh: appends snapshot via overwriteResult");
+  } else {
+    failed++;
+    console.error(
+      `  ✗ Antigravity result URL + fake gh: appends snapshot via overwriteResult (status=${r.status}, stdout=${JSON.stringify(r.stdout.slice(0, 300))})`,
+    );
   }
 }
 

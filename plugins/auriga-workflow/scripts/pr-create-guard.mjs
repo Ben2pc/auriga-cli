@@ -6,19 +6,26 @@
 //
 // If gh pr create succeeded:
 //   - extract the PR URL/number from the tool result
-//     (Claude/Codex: tool_response; Cursor: tool_output; Grok: toolResult)
+//     (Claude/Codex: tool_response; Cursor: tool_output; Grok: toolResult;
+//      Antigravity: result string plus an `error` string on failure)
 //   - gh pr view --json body,title to get the real fields
 //   - scan ^## / ^### headings, count TODO checkboxes
 //   - check title against Conventional Commits format (soft nudge —
 //     informational, never a block)
 //   - inject `hookSpecificOutput.additionalContext` with the snapshot
+//     (Antigravity: append it to the tool output via `overwriteResult`)
 //
 // If gh pr create failed, or we can't determine the PR, or gh is
 // unavailable: exit 0 silent. PostToolUse never blocks — the tool
 // already ran, so the value is informational only.
 
 import { spawnSync } from "node:child_process";
-import { isAntigravity, noopPostToolUse } from "./hook-io.mjs";
+import {
+  extractShellCommand,
+  injectPostToolUse,
+  isAntigravity,
+  noopPostToolUse,
+} from "./hook-io.mjs";
 
 // Standard Conventional Commits types. Mirrors what the `git-workflow`
 // skill prescribes for commit + PR title prefixes.
@@ -44,20 +51,26 @@ process.stdin.setEncoding("utf8");
 process.stdin.on("data", (c) => (input += c));
 process.stdin.on("end", () => {
   let antigravity = false;
+  const done = () => (antigravity ? noopPostToolUse() : exit0());
   try {
     const data = JSON.parse(input);
     antigravity = isAntigravity(data);
-    if (antigravity) return noopPostToolUse();
-    const cmd = toolCommand(data);
-    if (typeof cmd !== "string") return exit0();
+    const inject = (message) => injectPostToolUse(data, antigravity, message);
+    const cmd = extractShellCommand(data);
+    if (typeof cmd !== "string") return done();
     // Strip simple quoted runs so mentions of "gh pr create" inside
     // echo args, git commit messages, etc. don't trigger the hook.
-    if (!/\bgh\s+pr\s+create\b/.test(stripQuoted(cmd))) return exit0();
+    if (!/\bgh\s+pr\s+create\b/.test(stripQuoted(cmd))) return done();
 
     // Avoid injecting when the tool reported an error — PR wasn't
     // created, so there's nothing to snapshot.
     const result = toolResult(data);
-    if (looksLikeFailure(result)) return exit0();
+    if (looksLikeFailure(result)) return done();
+    // Antigravity: a command moved to the background reports no exit code
+    // yet, so the PR may not exist; only a finished, successful run counts.
+    if (antigravity && !/^Command exited with code 0\b/.test(data.result ?? "")) {
+      return done();
+    }
 
     const prRef = extractPRRef(result);
     if (!prRef) {
@@ -87,26 +100,26 @@ process.stdin.on("end", () => {
 
 // ---------------------------------------------------------------------
 
-// Claude Code / Codex / Cursor use tool_input; Grok Build uses toolInput.
-function toolCommand(data) {
-  const input = data?.tool_input ?? data?.toolInput;
-  const cmd = input?.command;
-  return typeof cmd === "string" ? cmd : null;
-}
-
 function looksLikeFailure(resp) {
   if (!resp || typeof resp !== "object") return false;
   if (resp.isError === true) return true;
   if (typeof resp.exit_code === "number" && resp.exit_code !== 0) return true;
   if (typeof resp.exitCode === "number" && resp.exitCode !== 0) return true;
+  // Antigravity: `error` is non-empty on failure. Its exit code is checked
+  // by the caller, which also rejects results that have no exit code yet.
+  if (typeof resp.error === "string" && resp.error.trim() !== "") return true;
   return false;
 }
 
 // Claude Code / Codex put the result on tool_response (object or raw
 // string). Grok Build uses toolResult. Cursor puts a JSON string (or
-// object) on tool_output. Normalize so extractPRRef and looksLikeFailure
-// see the same shape.
+// object) on tool_output. Antigravity puts a string on result and a
+// string on error. Normalize so extractPRRef and looksLikeFailure see the
+// same shape.
 function toolResult(data) {
+  if (typeof data?.result === "string") {
+    return { stdout: data.result, error: data.error ?? "" };
+  }
   const response = data?.tool_response ?? data?.toolResult;
   if (typeof response === "string") return { stdout: response };
   if (response && typeof response === "object") return response;
@@ -244,17 +257,6 @@ function summarize(prRef, fields) {
   if (titleLine) parts.push(titleLine);
   parts.push(tail);
   return parts.join("\n");
-}
-
-function inject(message) {
-  const out = {
-    hookSpecificOutput: {
-      hookEventName: "PostToolUse",
-      additionalContext: message,
-    },
-  };
-  process.stdout.write(JSON.stringify(out));
-  process.exitCode = 0;
 }
 
 function exit0() {

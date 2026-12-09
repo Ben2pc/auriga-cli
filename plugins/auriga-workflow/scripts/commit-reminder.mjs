@@ -3,7 +3,8 @@
 //
 // Which tools invoke this script is decided by hooks.json. Hosts
 // disagree on file-edit names (Claude Code: Edit / Write / NotebookEdit;
-// Codex: apply_patch; Cursor: Write / StrReplace / Delete / EditNotebook),
+// Codex: apply_patch; Cursor: Write / StrReplace / Delete / EditNotebook;
+// Antigravity: write_file / edit_file),
 // so the script does not re-filter tool_name. Once invoked, it only
 // looks at the working-tree diff vs HEAD. Git commands run against
 // the workspace named by the payload / env, not process.cwd() —
@@ -20,7 +21,12 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { isAntigravity, noopPostToolUse } from "./hook-io.mjs";
+import {
+  canInjectPostToolUse,
+  injectPostToolUse,
+  isAntigravity,
+  noopPostToolUse,
+} from "./hook-io.mjs";
 import { resolveRepoRoot } from "./repo-root.mjs";
 
 const LINE_THRESHOLD = 200;
@@ -40,26 +46,29 @@ process.stdin.setEncoding("utf8");
 process.stdin.on("data", (c) => (input += c));
 process.stdin.on("end", () => {
   let antigravity = false;
+  const done = () => (antigravity ? noopPostToolUse() : exit0());
   try {
     const data = JSON.parse(input);
     antigravity = isAntigravity(data);
-    if (antigravity) return noopPostToolUse();
+    // Check deliverability before any state write, so an undeliverable
+    // reminder does not start the cooldown and swallow the next one.
+    if (!canInjectPostToolUse(data, antigravity)) return done();
     const repoRoot = resolveRepoRoot(data);
 
     const gitDir = resolveGitDir(repoRoot);
-    if (!gitDir) return exit0();
+    if (!gitDir) return done();
 
     const stat = readDiffStat(repoRoot);
-    if (!stat) return exit0();
+    if (!stat) return done();
     const { files, lines } = stat;
-    if (files <= FILE_THRESHOLD && lines <= LINE_THRESHOLD) return exit0();
+    if (files <= FILE_THRESHOLD && lines <= LINE_THRESHOLD) return done();
 
     const now = Math.floor(Date.now() / 1000);
     const last = readStamp(gitDir);
-    if (last !== null && now - last < INTERVAL_SECONDS) return exit0();
+    if (last !== null && now - last < INTERVAL_SECONDS) return done();
 
     writeStamp(gitDir, now);
-    return inject(formatMessage(files, lines));
+    return injectPostToolUse(data, antigravity, formatMessage(files, lines));
   } catch {
     if (antigravity || isAntigravity(null)) return noopPostToolUse();
     return exit0();
@@ -173,17 +182,6 @@ function formatMessage(files, lines) {
     "Consider committing at the next semantic boundary so the working tree stays manageable.",
     "Follow the `git-workflow` skill for commit boundaries and message format.",
   ].join("\n");
-}
-
-function inject(message) {
-  const out = {
-    hookSpecificOutput: {
-      hookEventName: "PostToolUse",
-      additionalContext: message,
-    },
-  };
-  process.stdout.write(JSON.stringify(out));
-  process.exitCode = 0;
 }
 
 function exit0() {

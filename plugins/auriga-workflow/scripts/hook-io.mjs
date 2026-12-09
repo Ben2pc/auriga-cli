@@ -7,6 +7,9 @@
 // the command back to the host's permission policy — desktop rejects `{}` and
 // `"allow"` bypasses default prompts), `{"decision":"deny","reason":...}` on
 // PreToolUse block, and `{}` on PostToolUse no-op, all with exit code 0.
+// Its PostToolUse payload carries the tool output as a `result` string and
+// has no additionalContext; returning `overwriteResult` replaces the output
+// the model sees, so context is appended to the original `result`.
 
 export function isAntigravity(data, env = process.env) {
   if (data?.tool_input != null || data?.toolInput != null) {
@@ -69,6 +72,34 @@ export function injectPreToolUse(antigravity, message) {
   const out = {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
+      additionalContext: message,
+    },
+  };
+  process.stdout.write(JSON.stringify(out));
+  process.exitCode = 0;
+}
+
+// Antigravity can only carry PostToolUse context by rewriting the tool
+// output. Skip when the original `result` is missing (the rewrite would
+// erase the output) or the tool failed (the note would bury the error).
+export function canInjectPostToolUse(data, antigravity) {
+  if (!antigravity) return true;
+  if (typeof data?.result !== "string") return false;
+  return !(typeof data?.error === "string" && data.error.trim() !== "");
+}
+
+export function injectPostToolUse(data, antigravity, message) {
+  if (antigravity) {
+    if (!canInjectPostToolUse(data, antigravity)) return noopPostToolUse();
+    process.stdout.write(
+      JSON.stringify({ overwriteResult: `${data.result}\n\n${message}` }) + "\n",
+    );
+    process.exitCode = 0;
+    return;
+  }
+  const out = {
+    hookSpecificOutput: {
+      hookEventName: "PostToolUse",
       additionalContext: message,
     },
   };

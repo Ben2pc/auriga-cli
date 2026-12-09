@@ -32,7 +32,7 @@ travel together so they share one distribution model and one install step.
 
 | Hook | Event | Fires on | Action |
 |---|---|---|---|
-| `commit-reminder` | `PostToolUse` | File-edit tools: `Edit` / `Write` / `MultiEdit` / `NotebookEdit` (Claude Code) · `apply_patch` (Codex) · `Write` / `StrReplace` / `Delete` / `EditNotebook` (Cursor) · `search_replace` (Grok Build) | When uncommitted diff vs `HEAD` exceeds 200 lines or 8 files **and** the last reminder was ≥ 5 minutes ago, injects `additionalContext` nudging the agent to commit at the next semantic boundary. Never blocks. Silent when no locatable git work tree. |
+| `commit-reminder` | `PostToolUse` | File-edit tools: `Edit` / `Write` / `MultiEdit` / `NotebookEdit` (Claude Code) · `apply_patch` (Codex) · `Write` / `StrReplace` / `Delete` / `EditNotebook` (Cursor) · `search_replace` (Grok Build) · `write_file` / `edit_file` (Antigravity) | When uncommitted diff vs `HEAD` exceeds 200 lines or 8 files **and** the last reminder was ≥ 5 minutes ago, injects `additionalContext` nudging the agent to commit at the next semantic boundary. Never blocks. Silent when no locatable git work tree. |
 | `pr-create-guard` | `PostToolUse` | `gh pr create` | Fetches the new PR's body + title via `gh pr view`, injects a snapshot (headings + TODO counts) so the agent can self-verify against the required summary, acceptance criteria, and test plan, with design decisions, risks, and TODOs included only when substantive. Also flags titles that don't match Conventional Commits format with a soft nudge. Never blocks. |
 | `pr-ready-guard` | `PreToolUse` | `gh pr ready` · `gh pr create` (when `--draft` / `-d` absent) | Hard-blocks (exit 2) on **structural** issues: unfinalized active specs under `docs/specs/`, scanner safety failures, or unpushed commits (`gh pr ready` only). On `gh pr ready` otherwise injects a body snapshot of the targeted PR (`--repo` / `-R` is honored). |
 | `pr-merge-guard` | `PreToolUse` | `gh pr merge` | Hard-blocks (exit 2) while the PR body's `验收标准` or `验证计划` section still has unchecked `- [ ]` checklist items. English headings (`Acceptance criteria`, `Test plan`) and older Chinese aliases remain supported. Scoped to those two sections — unchecked items elsewhere (`后续事项` / `Remaining TODOs`) never block; fenced code blocks are skipped. Checks the PR the command targets: `--repo` / `-R` is forwarded, and a ref or repository that needs shell expansion is left unchecked. Fails open if `gh` can't read the body. |
@@ -44,7 +44,9 @@ travel together so they share one distribution model and one install step.
   reference files (checklist + Detection table + Output contract). The main
   agent reads only the YAML frontmatter for orchestration and hands the file's
   absolute path to the reviewer subagent, which reads the body itself.
-- `hooks/hooks.json` — hook registry, `command` paths use `${CLAUDE_PLUGIN_ROOT}`.
+- `hooks/hooks.json` — hook registry read by Claude Code, Codex, Cursor, and Grok Build; `command` paths use `${CLAUDE_PLUGIN_ROOT}`.
+- `hooks.json` — the same hooks in Antigravity's format (named group, Antigravity tool names, paths relative to the plugin root); a contract test keeps it aligned with `hooks/hooks.json`.
+- `.antigravity-plugin/plugin.json` — Antigravity manifest; Codex does not read it, so it does not shadow `hooks/hooks.json`.
 - `scripts/*.mjs` — the four hook scripts plus shared `repo-root.mjs`, `hook-io.mjs` and `gh-pr-args.mjs`.
 
 ## Install
@@ -72,6 +74,13 @@ requires the hook system feature flag in `~/.codex/config.toml`:
 codex_hooks = true
 ```
 
+For Antigravity, install from the GitHub link and run the same command again to
+upgrade (Antigravity has no third-party marketplace):
+
+```bash
+agy plugin install https://github.com/Ben2pc/auriga-cli/tree/main/plugins/auriga-workflow
+```
+
 ## Behaviour parity between Claude Code and Codex
 
 Both Agents share the same plugin payload and the same `${CLAUDE_PLUGIN_ROOT}`
@@ -93,12 +102,17 @@ informational path** for `pr-ready-guard`: structural blocks fire identically,
 and the two PostToolUse hooks (`commit-reminder`, `pr-create-guard`) are at full
 parity.
 
-Cursor, Grok Build, and Antigravity load the same plugin hooks. Shell-tool matchers
-list `Bash`, `Shell`, `PowerShell`, and Grok's `run_terminal_command` (Antigravity
-stages `hooks.json` onto its own tool runner). The three PR guards key off the
+Cursor and Grok Build load the same `hooks/hooks.json`. Shell-tool matchers
+list `Bash`, `Shell`, `PowerShell`, and Grok's `run_terminal_command`.
+Antigravity reads only the root `hooks.json`, which registers the same scripts,
+events, and timeouts in Antigravity's format (a named group, `run_command` for
+the shell tool, its own file-edit tool names, and paths relative to the plugin
+root); a contract test keeps the two registries aligned. The three PR guards key off the
 command, not `tool_name`, and read `tool_input.command`, Grok's
 `toolInput.command`, and Antigravity's `toolCall.args.CommandLine`.
-`pr-create-guard` also reads Cursor's `tool_output` and Grok's `toolResult`.
+`pr-create-guard` also reads Cursor's `tool_output`, Grok's `toolResult`, and
+Antigravity's `result` string (failure: non-empty `error` or
+`Command exited with code N`).
 `commit-reminder` is invoked by the file-edit matcher (including Grok's
 `search_replace`) and then keys off the working-tree diff, not `tool_name`.
 
@@ -118,8 +132,12 @@ Under Antigravity, `PreToolUse` non-blocking exits (allow / snapshot
 degradation) return `{"decision":"ask"}` with exit code 0 to hand commands back
 to the host's existing permission policy (desktop rejects `{}` on `PreToolUse`,
 while `"allow"` would bypass default prompts), `PreToolUse` blocks return
-`{"decision":"deny","reason":...}` with exit code 0, and `PostToolUse`
-(`commit-reminder`, `pr-create-guard`) return `{}` with exit code 0.
+`{"decision":"deny","reason":...}` with exit code 0; only the deny reason
+reaches the model, so the `gh pr ready` body snapshot is not delivered there.
+Antigravity `PostToolUse` has no `additionalContext`: `commit-reminder` and
+`pr-create-guard` return `{"overwriteResult": "<original result>\n\n<message>"}`
+so the message is appended to the tool output the model sees, and return `{}`
+when they have nothing to say or the payload carries no `result` string.
 
 ## Block signals (pr-ready-guard)
 
