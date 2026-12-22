@@ -84,7 +84,7 @@ npx auriga-cli
 ```
 ? Select what to install:
   ◉ Recommended preset — AGENTS.md + workflow skills + auriga-workflow plugin
-  ◯ Optional skills — opt-in utility skills (frontend-design, design-taste-frontend...)
+  ◯ Optional skills — opt-in utility skills (frontend-design, make-interfaces-feel-better...)
   ◯ Other plugins — everything except auriga-workflow (auriga-notify, skill-creator, codex...)
 ```
 
@@ -114,7 +114,6 @@ npx auriga-cli
 | Skill | 来源 | 说明 |
 |---|---|---|
 | deprecation-and-migration | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | 废弃与迁移流程 —— 安全地下线、替换或迁移遗留代码 |
-| design-taste-frontend | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | 高阶 UI/UX 工程师 —— 度量化设计规则与严格的组件架构约束 |
 | frontend-design | [anthropics/skills](https://github.com/anthropics/skills) | 生成有辨识度、production 级的前端界面，避开常见 AI 同质化美学 |
 | make-interfaces-feel-better | [jakubkrehel/make-interfaces-feel-better](https://github.com/jakubkrehel/make-interfaces-feel-better) | 界面打磨原则 —— 动画、表面、排版、性能 |
 

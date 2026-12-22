@@ -50,7 +50,7 @@ value: "让一句话需求、文件化契约和用户最新决定都能约束实
 | 已确认设计约束 | 当前 `arch_design.md`、`docs/architecture/` |
 | 任务来源 | GitHub issue、任务说明、用户提供的计划 |
 | 已归档过程产物 | 当前分支对应的 `docs/worklog/` |
-| 最后兜底 | 拉取请求正文的 Acceptance criteria |
+| 最后兜底 | 拉取请求正文的“验收标准”一节（英文标题为 Acceptance criteria） |
 
 ## Worked scenarios
 

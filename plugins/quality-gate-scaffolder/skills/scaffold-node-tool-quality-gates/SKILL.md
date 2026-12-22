@@ -7,19 +7,22 @@ description: 为 Node.js 命令行工具、本地守护进程、MCP 服务或轻
 
 当用户要为 Node.js 命令行工具、本地守护进程、MCP 服务、发布到 npm 的工具包、随仓库发布 Agent 插件、技能或钩子的 Node 仓库，或轻量 JavaScript/TypeScript 工具仓库设计或搭建硬质量门禁时使用本技能。范围不包括网页前端框架的浏览器体验门禁；网页前端使用 `scaffold-typescript-frontend-quality-gates`。
 
-## 必读材料
+## 参考材料
 
-提出变更前，完整阅读这些文件：
+形成方案前先读：
 
 - `../references/three-layer-model.md`
 - `../references/landing-safety.md`
 - `../references/github-review-and-rulesets.md`
-- `../references/invocation-examples.md`
 - `../references/gate-levels-and-template.md`
 - `references/platform-quality-gates.md`
-- `references/concrete-rules.md`
 
-这些路径都以本技能的 `SKILL.md` 所在目录为锚点；加载技能后，按相对路径渐进式读取对应材料。
+用到时再读：
+
+- `../references/invocation-examples.md`：编写钩子、本地入口或 GitHub 工作流时
+- `references/concrete-rules.md`：填写检查规则、确认规则名，或写入检查器和工具配置时
+
+这些路径都以本技能的 `SKILL.md` 所在目录为锚点。
 
 ## 流程
 

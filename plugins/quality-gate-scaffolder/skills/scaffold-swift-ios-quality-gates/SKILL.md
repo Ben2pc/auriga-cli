@@ -7,19 +7,22 @@ description: 为 Swift iOS 仓库搭建质量门禁，按检查工具、检查�
 
 当用户要为纯 Swift iOS 仓库设计或搭建硬质量门禁时使用本技能。范围限定在 Swift 和 Apple 平台工具链，不覆盖 Kotlin Multiplatform、React Native、Flutter 或后端服务。
 
-## 必读材料
+## 参考材料
 
-提出变更前，完整阅读这些文件：
+形成方案前先读：
 
 - `../references/three-layer-model.md`
 - `../references/landing-safety.md`
 - `../references/github-review-and-rulesets.md`
-- `../references/invocation-examples.md`
 - `../references/gate-levels-and-template.md`
 - `references/platform-quality-gates.md`
-- `references/concrete-rules.md`
 
-这些路径都以本技能的 `SKILL.md` 所在目录为锚点；加载技能后，按相对路径渐进式读取对应材料。
+用到时再读：
+
+- `../references/invocation-examples.md`：编写钩子、本地入口或 GitHub 工作流时
+- `references/concrete-rules.md`：填写检查规则、确认规则名，或写入检查器和工具配置时
+
+这些路径都以本技能的 `SKILL.md` 所在目录为锚点。
 
 ## 流程
 

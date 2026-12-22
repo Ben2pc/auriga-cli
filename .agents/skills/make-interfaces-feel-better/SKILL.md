@@ -1,148 +1,75 @@
 ---
 name: make-interfaces-feel-better
-description: Design engineering principles for making interfaces feel polished. Use when building UI components, reviewing frontend code, implementing animations, hover states, shadows, borders, typography, micro-interactions, enter/exit animations, or any visual detail work. Triggers on UI polish, design details, "make it feel better", "feels off", stagger animations, border radius, optical alignment, font smoothing, tabular numbers, image outlines, box shadows.
+description: >-
+  Polish an existing interface or component when it feels off, jumps between states, looks uneven or responds awkwardly. Use for visual details, interaction feedback, typography, icons, surfaces and motion, or a quick or full UI polish review.
 ---
 
 # Details that make interfaces feel better
 
-Great interfaces rarely come from a single thing. It's usually a collection of small details that compound into a great experience. Apply these principles when building or reviewing UI code.
+Start with the moment that feels wrong. Open the menu near the edge of the screen. Save twice. Watch the label next to a changing number. A detail is worth changing when you can point to what someone sees or feels.
+
+If the user asks for a fix, make the smallest change that resolves it and verify the result. For a review, inspect the requested scope and follow the [review format](review.md). Keep a review read-only unless the user asks for changes.
+
+Compare with a nearby component that already works well. Reuse its tokens, primitives and styling system, whether Tailwind, plain CSS or CSS-in-JS. Preserve deliberate conventions. A different preference alone is a poor reason to change a consistent interface.
 
 ## Quick Reference
 
-| Category | When to Use |
+Read the references that match the symptom. In a full review, cover every category within the requested scope.
+
+| Category | What to look for |
 | --- | --- |
-| [Typography](typography.md) | Text wrapping, font smoothing, tabular numbers |
-| [Surfaces](surfaces.md) | Border radius, optical alignment, shadows, image outlines, hit areas |
-| [Animations](animations.md) | Interruptible animations, enter/exit transitions, icon animations, scale on press |
-| [Performance](performance.md) | Transition specificity, `will-change` usage |
+| [Interactions](interactions.md) | Hover sticks after a tap, focus disappears, a disabled button still presses |
+| [Feedback](feedback.md) | Cancel moves during save, a spinner flashes, Copy reports success too early |
+| [Animations](animations.md) | A menu opens from nowhere, an icon pops, a transition snaps on reversal |
+| [Surfaces](surfaces.md) | Corners pinch, a photo loses its edge, dividers double up |
+| [Typography](typography.md) | A timer shifts, a title wraps awkwardly, a filename pushes actions away |
+| [Icons](icons.md) | A glyph looks heavy, changes size on selection or points the wrong way |
+| [Performance](performance.md) | A transition misses a property, a theme switch fades unevenly, the first frame stalls |
 
 ## Core Principles
 
-### 1. Concentric Border Radius
+### 1. Follow the action through every state
 
-Outer radius = inner radius + padding. Mismatched radii on nested elements is the most common thing that makes interfaces feel off.
+Try hover, focus, press, release and cancellation. Check disabled, loading, empty, error and success states where they exist. A control that appears on hover must also be reachable by keyboard and touch.
 
-### 2. Optical Over Geometric Alignment
+### 2. Keep the target still
 
-When geometric centering looks off, align optically. Buttons with icons, play triangles, and asymmetric icons all need manual adjustment.
+Watch the neighbors when a label, count or icon changes. Reserve enough space for predictable states. Keep focus on the same control when its contents change.
 
-### 3. Shadows Over Borders
+### 3. Decide whether to animate
 
-Layer multiple transparent `box-shadow` values for natural depth. Shadows adapt to any background; solid borders don't.
+Repeat the action quickly. Keep frequent interactions immediate. For an occasional press, try a subtle scale to `0.96`. Skip it when existing feedback is enough. Preserve the final cue with reduced motion.
 
-### 4. Interruptible Animations
+### 4. Show where things came from
 
-Use CSS transitions for interactive state changes — they can be interrupted mid-animation. Reserve keyframes for staged sequences that run once.
+Open a popup from its trigger, even when it flips sides. Keep exits short. Reverse the action halfway through and check that motion continues from the current position.
 
-### 5. Split and Stagger Enter Animations
+### 5. Align what the eye sees
 
-Don't animate a single container. Break content into semantic chunks and stagger each with ~100ms delay.
+Compare the gap around nested corners, the empty space beside an icon and the weight of a glyph next to its label. Adjust the visible shape while keeping the hit area stable.
 
-### 6. Subtle Exit Animations
+### 6. Give each edge a job
 
-Use a small fixed `translateY` instead of full height. Exits should be softer than enters.
+Use borders for structure and state, shadows for elevation. Preserve focus rings. Check both themes before adding an outline to a photo or increasing a shadow.
 
-### 7. Contextual Icon Animations
+### 7. Test the content that breaks the example
 
-Animate icons with `opacity`, `scale`, and `blur` instead of toggling visibility. Use exactly these values: scale from `0.25` to `1`, opacity from `0` to `1`, blur from `4px` to `0px`. If the project has `motion` or `framer-motion` in `package.json`, use `transition: { type: "spring", duration: 0.3, bounce: 0 }` — bounce must always be `0`. If no motion library is installed, keep both icons in the DOM (one absolute-positioned) and cross-fade with CSS transitions using `cubic-bezier(0.2, 0, 0, 1)` — this gives both enter and exit animations without any dependency.
+Try a long name, a narrow viewport and a number that gains a digit. Keep the text someone needs to tell two items apart.
 
-### 8. Font Smoothing
+### 8. Verify at real speed
 
-Apply `-webkit-font-smoothing: antialiased` to the root layout on macOS for crisper text.
-
-### 9. Tabular Numbers
-
-Use `font-variant-numeric: tabular-nums` for any dynamically updating numbers to prevent layout shift.
-
-### 10. Text Wrapping
-
-Use `text-wrap: balance` on headings. Use `text-wrap: pretty` for body text to avoid orphans.
-
-### 11. Image Outlines
-
-Add a subtle `1px` outline with low opacity to images for consistent depth. The color must be pure black in light mode (`rgba(0, 0, 0, 0.1)`) and pure white in dark mode (`rgba(255, 255, 255, 0.1)`) — never a near-black like slate, zinc, or any tinted neutral. A tinted outline picks up the surface color underneath it and reads as dirt on the image edge.
-
-### 12. Scale on Press
-
-A subtle `scale(0.96)` on click gives buttons tactile feedback. Always use `0.96`. Never use a value smaller than `0.95` — anything below feels exaggerated. Add a `static` prop to disable it when motion would be distracting.
-
-### 13. Skip Animation on Page Load
-
-Use `initial={false}` on `AnimatePresence` to prevent enter animations on first render. Verify it doesn't break intentional entrance animations.
-
-### 14. Never Use `transition: all`
-
-Always specify exact properties: `transition-property: scale, opacity`. Tailwind's `transition-transform` covers `transform, translate, scale, rotate`.
-
-### 15. Use `will-change` Sparingly
-
-Only for `transform`, `opacity`, `filter` — properties the GPU can composite. Never use `will-change: all`. Only add when you notice first-frame stutter.
-
-### 16. Minimum Hit Area
-
-Interactive elements need at least 40×40px hit area. Extend with a pseudo-element if the visible element is smaller. Never let hit areas of two elements overlap.
+Replay the original action under the same conditions. Inspect motion at normal speed first, then at 10% to locate jumps. Check the reduced-motion path. State what you could only inspect in code or a screenshot.
 
 ## Common Mistakes
 
-| Mistake | Fix |
+| Tempting fix | Check first |
 | --- | --- |
-| Same border radius on parent and child | Calculate `outerRadius = innerRadius + padding` |
-| Icons look off-center | Adjust optically with padding or fix SVG directly |
-| Hard borders between sections | Use layered `box-shadow` with transparency |
-| Jarring enter/exit animations | Split, stagger, and keep exits subtle |
-| Numbers cause layout shift | Apply `tabular-nums` |
-| Heavy text on macOS | Apply `antialiased` to root |
-| Animation plays on page load | Add `initial={false}` to `AnimatePresence` |
-| `transition: all` on elements | Specify exact properties |
-| First-frame animation stutter | Add `will-change: transform` (sparingly) |
-| Tiny hit areas on small controls | Extend with pseudo-element to 40×40px |
+| Add a spring to a sluggish menu | Is a delay or a long exit blocking the next action? |
+| Increase every radius | Do the two corners actually share an inset? |
+| Add `tabular-nums` to a shifting count | Does the digit count or separator change? |
+| Fade out a closed panel | Can Tab still enter it? |
+| Add `will-change` to every row | Does a recording show a first-frame problem? |
 
 ## Review Output Format
 
-Always present changes as a markdown table with **Before** and **After** columns. Include every change you made — not just a subset. Never list findings as separate "Before:" / "After:" lines outside of a table. Group changes by principle using a heading above each table, and keep each row focused on a single diff so the reader can scan the whole list quickly.
-
-### Example
-
-#### Concentric border radius
-| Before | After |
-| --- | --- |
-| `rounded-xl` on card + `rounded-xl` on inner button (`p-2`) | `rounded-2xl` on card (`12 + 8`), `rounded-lg` on inner button |
-| `border-radius: 16px` on both nested surfaces | Outer `24px`, inner `16px` with `8px` padding |
-
-#### Tabular numbers
-| Before | After |
-| --- | --- |
-| `<span>{count}</span>` on animated counter | `<span className="tabular-nums">{count}</span>` |
-| Default numerals on timer | Added `font-variant-numeric: tabular-nums` to root |
-
-#### Scale on press
-| Before | After |
-| --- | --- |
-| `<button className="...">` | Added `active:scale-[0.96] transition-transform` |
-| `scale(0.9)` on press | Raised to `scale(0.96)` — anything below `0.95` feels exaggerated |
-
-Rows should cite the specific file and the specific property that changed when it isn't obvious from the snippet. If a principle was reviewed but nothing needed to change, omit that table entirely — empty tables add noise.
-
-## Review Checklist
-
-- [ ] Nested rounded elements use concentric border radius
-- [ ] Icons are optically centered, not just geometrically
-- [ ] Shadows used instead of borders where appropriate
-- [ ] Enter animations are split and staggered
-- [ ] Exit animations are subtle
-- [ ] Dynamic numbers use tabular-nums
-- [ ] Font smoothing is applied
-- [ ] Headings use text-wrap: balance
-- [ ] Images have subtle outlines
-- [ ] Buttons use scale on press where appropriate
-- [ ] AnimatePresence uses `initial={false}` for default-state elements
-- [ ] No `transition: all` — only specific properties
-- [ ] `will-change` only on transform/opacity/filter, never `all`
-- [ ] Interactive elements have at least 40×40px hit area
-
-## Reference Files
-
-- [typography.md](typography.md) — Text wrapping, font smoothing, tabular numbers
-- [surfaces.md](surfaces.md) — Border radius, optical alignment, shadows, image outlines
-- [animations.md](animations.md) — Interruptible animations, enter/exit transitions, icon animations, scale on press
-- [performance.md](performance.md) — Transition specificity, `will-change` usage
+Use [review.md](review.md) for reviews. `quick` covers the primary path with up to 5 high or medium findings. `full` is the default and covers the requested scope with up to 15 findings. Include evidence, rejected candidates, verification and a verdict for the inspected scope. Never fill a quota.
