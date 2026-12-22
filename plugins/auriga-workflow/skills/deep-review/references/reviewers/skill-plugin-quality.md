@@ -69,7 +69,7 @@ value: "发现扩展资产的结构缺陷，以及导致误触发、无效加载
 
 1. 不含 Hook 的插件可用根 `plugin.json` 声明 Agent Plugins 1.0.0 可移植身份；存在时校验 canonical `$schema`、必填字段、名称约束、类型，以及闭合顶层字段，宿主专属数据只能放在标准 `extensions` 或原生清单。包含 Hook 的插件暂时不提供根 `plugin.json`，避免 Codex 选择标准入口后跳过 `hooks/hooks.json`。
 2. 标准组件只从固定的 `skills/` 与 `mcp.json` 发现；缺少某类组件合法。不能依赖清单内联路径，也不能把 hooks、agents、commands 或 interface 当成 v1 可移植组件。
-3. `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` 与 `.cursor-plugin/plugin.json` 是各自运行时的一等入口；只要求目标运行时需要的清单。Hook 插件必须同时保留原生清单与 `hooks/hooks.json`；支持显式 Hook 路径字段的宿主还要检查清单引用。支持 Antigravity 的插件用 `.antigravity-plugin/plugin.json`（字段受其 Schema 封闭约束）；含 Hook 的还要有插件根目录的 `hooks.json`，与 `hooks/hooks.json` 注册同一组脚本、事件与超时，使用 Antigravity 工具名和相对路径。
+3. `.claude-plugin/plugin.json` 与 `.codex-plugin/plugin.json` 是各自运行时的一等入口；只要求目标运行时需要的清单。`.cursor-plugin/plugin.json` 是改名前留下的兼容清单，缺少它不算问题，项目保留时须与其他清单同步。Hook 插件必须同时保留原生清单与 `hooks/hooks.json`；支持显式 Hook 路径字段的宿主还要检查清单引用。支持 Antigravity 的插件用 `.antigravity-plugin/plugin.json`（字段受其 Schema 封闭约束）；含 Hook 的还要有插件根目录的 `hooks.json`，与 `hooks/hooks.json` 注册同一组脚本、事件与超时，使用 Antigravity 工具名和相对路径。
 4. JSON 可解析，必填字段、路径和组件类型满足对应标准或平台规则；引用目录实际随插件发布。
 5. 同一插件的原生清单名称、版本和语义身份保持一致；存在根清单时也必须与原生清单一致，平台专属字段可以不同。
 6. 市场条目的名称与源路径正确指向插件；是否需要市场版本字段和何时升级，遵循**当前仓库的版本规则**，不是通用硬规则。

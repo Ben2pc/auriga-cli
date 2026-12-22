@@ -1074,7 +1074,7 @@ export const LEGACY_MENU_CHOICES: ReadonlyArray<{
   },
   {
     value: "recommended",
-    name: "Optional skills — opt-in utility skills (claude-code-agent, codex-agent...)",
+    name: "Optional skills — opt-in utility skills (frontend-design, make-interfaces-feel-better...)",
     checked: false,
   },
   {

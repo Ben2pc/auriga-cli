@@ -95,8 +95,8 @@ set because they have side effects or platform-specific behavior. For example,
 the macOS notification plugin is explicit opt-in:
   ${cmd("npx -y auriga-cli install plugins --plugin auriga-notify")}
 
-Opt-in recommended skills (cross-model delegation helpers —
-claude-code-agent, codex-agent):
+Opt-in recommended skills (utility skills such as
+frontend-design, make-interfaces-feel-better):
   ${cmd("npx -y auriga-cli install recommended")}
 
 (The leading \`-y\` is npx's flag; it suppresses the "is it OK to install
