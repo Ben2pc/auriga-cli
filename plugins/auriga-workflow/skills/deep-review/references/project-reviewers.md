@@ -12,7 +12,7 @@
 - `best_for` 与 `value`：非空字符串；
 - `extends: <内置审查者名>`：作为宿主维度的项目专属补充；或 `extends: standalone`：作为内置维度没有覆盖的独立维度；
 - `trigger`：`always` 或当前候选表支持的一个 `tag:<标签>`；
-- `reasoning`：`flagship` 或 `workhorse`；
+- `reasoning`：`flagship` 或 `workhorse`，含义见 [deep-review](../SKILL.md) 第 5 节；
 - `tools`：只包含 `Read`、`Grep`、`Glob`、`Bash`，且至少包含 `Read`。
 
 **可选：**
