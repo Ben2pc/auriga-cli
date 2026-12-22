@@ -2,7 +2,7 @@
 name: ux
 best_for: "审查界面、交互、无障碍、响应式和命令行体验是否符合支持平台与设计证据"
 trigger: "tag:ui"
-reasoning: workhorse
+reasoning: flagship
 tools: [Read, Grep, Glob]
 value: "发现真实用户流程和可访问性问题，同时避免在没有渲染证据时输出主观视觉结论"
 ---
