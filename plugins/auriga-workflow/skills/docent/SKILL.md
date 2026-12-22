@@ -14,13 +14,9 @@ Docent 解释现有系统“现在是什么、为什么这样咬合”，不是�
 
 ## 何时使用
 
-- 仅当用户显式选择 `docent` 时使用。Claude Code 的插件命令是 `/auriga-workflow:docent <参数>`；Codex 中显式选择 `auriga-workflow:docent` 并提供参数。**不要**在普通问答（"这个函数返回什么"）中自动触发本 skill——那种问题直接回答即可。
+- 仅当用户在所用宿主中显式选择 `docent` 时使用，参数是自然语言问题或路径。**不要**在普通问答（"这个函数返回什么"）中自动触发本 skill——那种问题直接回答即可。
 
 ## 入口
-
-Claude Code：`/auriga-workflow:docent <自然语言问题 | 路径>`
-
-Codex：显式选择 `auriga-workflow:docent`，并输入自然语言问题或路径。
 
 | 参数形态 | 处理方式 |
 |---|---|

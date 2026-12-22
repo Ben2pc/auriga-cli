@@ -33,9 +33,9 @@ value: "发现扩展资产的结构缺陷，以及导致误触发、无效加载
 | Agent Plugins 1.0.0 | 插件根 `plugin.json`、固定 `skills/`、`mcp.json` | 可移植核心规范与项目规则 |
 | Claude Code | `.claude-plugin/`、Claude 专属 agents / hooks / settings | Claude 规则与项目规则 |
 | Codex | `.codex-plugin/`、Codex 插件接口、Codex 配置 | Codex 规则与项目规则 |
-| Cursor | `.cursor-plugin/`、Cursor 市场清单与插件钩子 | Cursor 规则与项目规则 |
+| Grok Build（原 Cursor） | `.cursor-plugin/`（改名前留下的清单）、Claude Code 市场清单与插件钩子 | Grok Build 规则与项目规则 |
 | Antigravity | `.antigravity-plugin/plugin.json`、插件根 `hooks.json` | Antigravity 清单 Schema、钩子协议与项目规则 |
-| 双运行时 | 两份清单、统一技能、项目明确兼容两者 | 两边共同契约和各自入口 |
+| 多运行时 | 多份宿主清单、统一技能、项目明确兼容这些宿主 | 共同契约和各宿主入口 |
 | 项目本地 | `docs/rules/review/` 等只由当前仓库消费的资产 | 项目协议优先，不强加发布市场规则 |
 
 ## Checklist — universal
@@ -67,7 +67,7 @@ value: "发现扩展资产的结构缺陷，以及导致误触发、无效加载
 
 ## Checklist — plugin and marketplace
 
-1. 不含 Hook 的 auriga-cli 自有插件可用根 `plugin.json` 声明 Agent Plugins 1.0.0 可移植身份；存在时校验 canonical `$schema`、必填字段、名称约束、类型，以及闭合顶层字段，宿主专属数据只能放在标准 `extensions` 或原生清单。包含 Hook 的插件暂时不提供根 `plugin.json`，避免 Codex 选择标准入口后跳过 `hooks/hooks.json`。
+1. 不含 Hook 的插件可用根 `plugin.json` 声明 Agent Plugins 1.0.0 可移植身份；存在时校验 canonical `$schema`、必填字段、名称约束、类型，以及闭合顶层字段，宿主专属数据只能放在标准 `extensions` 或原生清单。包含 Hook 的插件暂时不提供根 `plugin.json`，避免 Codex 选择标准入口后跳过 `hooks/hooks.json`。
 2. 标准组件只从固定的 `skills/` 与 `mcp.json` 发现；缺少某类组件合法。不能依赖清单内联路径，也不能把 hooks、agents、commands 或 interface 当成 v1 可移植组件。
 3. `.claude-plugin/plugin.json`、`.codex-plugin/plugin.json` 与 `.cursor-plugin/plugin.json` 是各自运行时的一等入口；只要求目标运行时需要的清单。Hook 插件必须同时保留原生清单与 `hooks/hooks.json`；支持显式 Hook 路径字段的宿主还要检查清单引用。支持 Antigravity 的插件用 `.antigravity-plugin/plugin.json`（字段受其 Schema 封闭约束）；含 Hook 的还要有插件根目录的 `hooks.json`，与 `hooks/hooks.json` 注册同一组脚本、事件与超时，使用 Antigravity 工具名和相对路径。
 4. JSON 可解析，必填字段、路径和组件类型满足对应标准或平台规则；引用目录实际随插件发布。
@@ -107,7 +107,7 @@ Auriga 项目规范只使用 `AGENTS.md` 作为跨宿主项目指令入口，不
 - Claude Code：`~/.claude/plugins/marketplaces/*/plugins/skill-creator/skills/skill-creator/scripts/quick_validate.py`
 - Codex：`~/.codex/skills/.system/skill-creator/scripts/quick_validate.py`
 
-对只支持单一运行时的技能运行对应验证器；对 Auriga 这类双运行时技能，**两种验证器可用时都运行**：
+按技能支持的宿主选择验证器；同时支持 Claude Code 和 Codex 时，两种验证器可用就都运行：
 
 ```bash
 python3 <validator> <SKILL.md 所在目录>
@@ -132,10 +132,10 @@ python3 <validator> <SKILL.md 所在目录>
 
 ## Worked scenarios
 
-1. Auriga 改了技能但只通过 Codex 验证器；Claude 验证器本机可用却未运行。报告验证证据不完整。
+1. 某技能同时支持 Claude Code 和 Codex，改动后只通过了 Codex 验证器；Claude 验证器本机可用却未运行。报告验证证据不完整。
 2. 某 Claude 专属插件只有 `.claude-plugin/plugin.json`，项目没有宣称 Codex 支持。不因缺少 Codex 清单报告。
 3. 平台新增了本文件没列出的钩子事件。按需查官方文档；若合法，不把“缓存清单没有”作为目标差异缺陷。
-4. Auriga 根目录只有 `AGENTS.md`。这是预期形态，不报告缺少 `CLAUDE.md`。
+4. 项目约定只用 `AGENTS.md`，根目录也只有它。这是预期形态，不报告缺少 `CLAUDE.md`。
 5. 某 Hook 插件仍提供根 `plugin.json`。按当前临时兼容边界报告，因为 Codex 可能选择标准入口并跳过原生 Hook；同时检查原生清单与 `hooks/hooks.json` 是否完整。
 6. 数据迁移技能要求“涉及数据库就使用”。查询解释也会被带入迁移流程；指出过宽描述和代表性请求。多个技能适用同一请求但各有独立职责，不因存在重叠就报告冲突。
 7. 项目规则要求“每次修改先读全部部署资料，再连续运行三次全量测试”，局部文案修改也被覆盖且没有依赖或稳定性依据。报告无关加载与重复验证；生产迁移中有明确故障依据的顺序和复验要求不属于过度规定。
