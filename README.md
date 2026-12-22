@@ -84,7 +84,7 @@ Interactive menu — select what to install:
 ```
 ? Select what to install:
   ◉ Recommended preset — AGENTS.md + workflow skills + auriga-workflow plugin
-  ◯ Optional skills — opt-in utility skills (frontend-design, design-taste-frontend...)
+  ◯ Optional skills — opt-in utility skills (frontend-design, make-interfaces-feel-better...)
   ◯ Other plugins — everything except auriga-workflow (auriga-notify, skill-creator, codex...)
 ```
 
@@ -114,7 +114,6 @@ Installs selected skills via `npx skills add`, targeting both Claude Code and Co
 | Skill | Source | Description |
 |---|---|---|
 | deprecation-and-migration | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | Sunset, replace, or migrate legacy code — deprecation discipline |
-| design-taste-frontend | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | Senior UI/UX engineer with metric-based design rules and strict component architecture |
 | frontend-design | [anthropics/skills](https://github.com/anthropics/skills) | Distinctive, production-grade frontend UI generation that avoids generic AI aesthetics |
 | make-interfaces-feel-better | [jakubkrehel/make-interfaces-feel-better](https://github.com/jakubkrehel/make-interfaces-feel-better) | Polish principles — animations, surfaces, typography, performance |
 
