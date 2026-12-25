@@ -226,6 +226,21 @@ describe("deep-review modernization contract", () => {
     );
   });
 
+  // Fixed dispatch templates only hand over the reviewer file, so that file
+  // itself must lead each sub-reviewer to the shared rules.
+  test("every built-in reviewer links to the shared reviewer rules", () => {
+    const dir = path.join(
+      repoRoot,
+      "plugins/auriga-workflow/skills/deep-review/references/reviewers",
+    );
+    for (const name of Object.keys(builtinReviewerTriggers)) {
+      const text = reviewReference(`reviewers/${name}.md`);
+      const link = text.match(/\]\((\.\.\/reviewer-contract\.md)\)/)?.[1];
+      assert.ok(link, `${name}.md must link to the shared reviewer rules`);
+      assert.ok(fs.existsSync(path.resolve(dir, link)), `${name}.md link must resolve`);
+    }
+  });
+
   test("engineering reviewer preserves the legacy host mapping", () => {
     assert.match(reviewReference("project-reviewers.md"), /extends: code-quality[^。]*engineering-quality/);
   });

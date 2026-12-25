@@ -17,7 +17,7 @@ description: 用户要求创建或修改项目专属审查者、扩展审查维�
 
 ## 读取当前协议
 
-创建前读取同一插件 [deep-review](../deep-review/SKILL.md) 的风险标签和候选表，以及 [项目审查者元数据协议](../deep-review/references/project-reviewers.md) 和 [统一输出契约](../deep-review/references/reviewer-output.md)，再按需要读取相关宿主；这些部分是当前协议的唯一信息源，无需读取其余正式评审流程。
+创建前读取同一插件 [deep-review](../deep-review/SKILL.md) 的风险标签和候选表，以及 [项目审查者元数据协议](../deep-review/references/project-reviewers.md) 和 [审查者共用规则](../deep-review/references/reviewer-contract.md)，再按需要读取相关宿主；这些部分是当前协议的唯一信息源，无需读取其余正式评审流程。
 每个项目审查者必须显式选择一种定位：
 
 1. **补充内置维度**：写 `extends: <内置名>`，与宿主由同一执行者完成，不额外占用审查代理；执行方式遵循 `deep-review` 的直接执行条件与独立上下文要求。
@@ -50,7 +50,7 @@ description: 用户要求创建或修改项目专属审查者、扩展审查维�
 
 ### 4. 写入文件
 
-用 `git rev-parse --show-toplevel` 定位仓库根，非 git 仓库回退当前目录。按规则适用范围选择仓库根或对应子包的 `docs/rules/review/`，与发现路径一致；范围明确时直接选择，只有跨作用域责任不清时询问。按 [模板](references/template.md) 写入所选目录的 `<name>.md`。正文用项目对话语言，frontmatter 键保持模板格式。所有项目审查者都继承主代理数据包中的统一 Reviewer Output Contract，不得改变核心章节或列。补充型审查者删除模板里的维度输出要求，继承宿主审查者的输出契约并由主编排追加项目来源；只有 `extends: standalone` 保留该节，用于补充本维度在单元格中必须说明的证据。
+用 `git rev-parse --show-toplevel` 定位仓库根，非 git 仓库回退当前目录。按规则适用范围选择仓库根或对应子包的 `docs/rules/review/`，与发现路径一致；范围明确时直接选择，只有跨作用域责任不清时询问。按 [模板](references/template.md) 写入所选目录的 `<name>.md`。正文用项目对话语言，frontmatter 键保持模板格式。所有项目审查者都遵循审查者共用规则，不得改变核心章节或列。补充型审查者删除模板里的维度输出要求，继承宿主审查者的输出契约并由主编排追加项目来源；只有 `extends: standalone` 保留该节，用于补充本维度在单元格中必须说明的证据。
 
 ### 5. 验证
 

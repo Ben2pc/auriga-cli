@@ -43,7 +43,9 @@ travel together so they share one distribution model and one install step.
 - `skills/deep-review/references/reviewers/<name>.md` — per-dimension reviewer
   reference files (checklist + Detection table + Output contract). The main
   agent reads only the YAML frontmatter for orchestration and hands the file's
-  absolute path to the reviewer subagent, which reads the body itself.
+  absolute path to the reviewer subagent, which reads the body itself. Each
+  file links to `references/reviewer-contract.md`, the shared rules every
+  reviewer reads first.
 - `hooks/hooks.json` — hook registry read by Claude Code, Codex, and Grok Build (formerly Cursor); `command` paths use `${CLAUDE_PLUGIN_ROOT}`.
 - `hooks.json` — the same hooks in Antigravity's format (named group, Antigravity tool names, paths relative to the plugin root); a contract test keeps it aligned with `hooks/hooks.json`.
 - `.antigravity-plugin/plugin.json` — Antigravity manifest.
