@@ -26,7 +26,7 @@ type JsonObject = Record<string, unknown>;
 const plugins = [
   {
     name: "auriga-workflow",
-    version: "4.9.0",
+    version: "4.10.0",
     hasHooks: true,
     nativeManifests: [
       ".claude-plugin/plugin.json",
